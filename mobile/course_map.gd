@@ -4,11 +4,11 @@ const PALETTE = ["9989ff","ffb35f","44e1ee","f48aff"]
 var distances = []
 var colors = []
 var stages = []
-var headwind = false
+var wind_start = 0
 
 func show_field(values, wind):
 	distances = values
-	headwind = wind
+	wind_start = wind
 	queue_redraw()
 
 func _draw():
@@ -21,8 +21,8 @@ func _draw():
 		var active = mini(3,int(distances[0]/100))==stage
 		draw_string(font,Vector2(x,25),stages[stage],HORIZONTAL_ALIGNMENT_CENTER,104,18,tint if active else Color("b5b3d2"))
 		draw_rect(Rect2(x+1,34,102,active_thickness(active)),tint)
-	if headwind:
-		draw_rect(Rect2(165.6,41,62.4,85),Color("ff813c40"))
+	if wind_start > 0:
+		draw_rect(Rect2(20+wind_start*1.04,41,62.4,85),Color("ff813c40"))
 	for i in range(5,-1,-1):
 		var y = 49+i*14
 		draw_line(Vector2(20,y),Vector2(436,y),Color("534e70"),1)
