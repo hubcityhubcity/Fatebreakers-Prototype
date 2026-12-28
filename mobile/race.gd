@@ -315,15 +315,10 @@ func _ready():
 		if i%10==0:
 			box(self,Vector3(16,.2,.25),point(i*10)+Vector3.UP*4,"ffda87")
 	for i in 6:
-		var f = Node3D.new()
+		var f = preload("res://fighter.gd").new()
 		add_child(f)
+		f.build(COLORS[i])
 		fighters.append(f)
-		box(f,Vector3(.7,.86,.45),Vector3.UP*1.13,COLORS[i])
-		box(f,Vector3(.53,.54,.53),Vector3.UP*1.85,"ead6c9")
-		box(f,Vector3(.58,.27,.6),Vector3.UP*2.06,"18132c")
-		for side in [-1,1]:
-			box(f,Vector3(.25,.8,.28),Vector3(side*.19,.41,0),"100d27")
-			box(f,Vector3(.19,.75,.24),Vector3(side*.46,1.17,0),COLORS[i])
 	var hud = CanvasLayer.new()
 	add_child(hud)
 	setup_training(hud)
@@ -360,6 +355,18 @@ func _ready():
 	setup_profile(hud)
 	render_race()
 	if test:
+		var runner = fighters[0]
+		var sample = [30.,150.,250.,330.,398.,400.]
+		render_race(sample,0.)
+		assert(fighters[2].rotation.x < -1.5 and fighters[3].rotation.x < -1.)
+		assert(fighters[1].torso.rotation.x < runner.torso.rotation.x)
+		assert(fighters[5].rotation.x == 0.)
+		var pose = runner.limbs[0][3].global_transform
+		render_race([300.,300.,300.,300.,300.,300.],1.25)
+		assert(absf(runner.rotation.x)<.01 and halo.visible)
+		render_race(sample,0.)
+		assert(pose.is_equal_approx(runner.limbs[0][3].global_transform))
+		print("PASS: six motion samples, awakening and repeatable pose")
 		press()
 		for i in 6000:
 			advance(.016)
@@ -653,19 +660,17 @@ func render_race(positions = dist, remaining = reveal):
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
-		f.rotation.x = -1.15 if positions[i]>=200 else -.16
-		for j in 4:
-			f.get_child(3+j).rotation.x = sin(positions[i]*2)*.8*(1 if j in [0,3] else -1)
+		f.pose(positions[i],remaining if i==0 else 0.)
 	var p = point(positions[0])
 	camera.position = p+Vector3(0,8,13)
 	camera.look_at(p+Vector3(0,3,-6))
 	halo.visible = remaining > 0
 	if remaining > 0:
 		var phase = 1.0 - remaining / 2.5
-		halo.position = fighters[0].position + Vector3.UP * (.2 + phase * 1.9)
+		halo.position = fighters[0].position + Vector3.UP * (-.75 + phase * 1.8)
 		halo.scale = Vector3.ONE * (.7 + 3.0 * pow(phase, 6))
 
-		var target = fighters[0].position+Vector3.UP
+		var target = fighters[0].position+Vector3.UP*.27
 		camera.position = target+Vector3(3*sin(remaining*2),1,3*cos(remaining*2))
 		camera.look_at(target)
 
