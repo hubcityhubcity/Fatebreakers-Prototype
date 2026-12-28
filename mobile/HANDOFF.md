@@ -25,3 +25,9 @@ Each completed race earns one point up to 50. Ten ranks per stat. First four add
 Fatebreakers-0.4-debug.apk SHA256 edca2ae3a30801c9b67afcd4f84b8307fd4469d2076f3152d118895c33bced0a. Fresh workspace required new debug key and trial04 package. Separate saves from 0.3. Reuse private key if available. Original vector icon added. No export errors. Verified APK v2/v3 signature, alignment, integrity, launcher, landscape and ARM64.
 
 Latest completed finish and first completed awakening saved separately from 275 m on. Local game data only. Headless suite passed including malformed clip isolation. Two-process check using fresh XDG_DATA_HOME passed after two races, startup playback of both clips and button spacing at 1280 and 1560 by 720. No device test. Next address cross-install save continuity, course variety and animated fighter design. No video sharing yet.
+
+## Android 0.5 | 2026-12-28
+
+Fatebreakers-0.5-debug.apk SHA256 3f8b3d5eda02e3d8c35a1596dce34fe3e9fa96a357deceb7ef9d13f6c6173b2c. Fresh debug key and trial05 package to protect prior app. No progress transfer. Resolve secure signing continuity and save transfer before distributing further routine builds.
+
+Finish trial 01 once to unlock 02 Headwind. Same route with orange markers and 40% penalty from 140 m inclusive to 200 m exclusive. Active Overdrive cancels penalty. Rival 1 uses 6.5 m/s. With zero ranks and awakening spent, early boost placed second in 69.07 s vs timed first in 62.88 s. Headless regressions, two-process unlock, layout and replay passed. APK v2/v3 signatures, alignment, launcher, landscape, ARM64 and archive checked. Device testing outstanding. Review highly trained balance, character animation and profile continuity next.
