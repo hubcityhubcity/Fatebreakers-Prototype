@@ -32,6 +32,119 @@ var summary = Label.new()
 var choices = []
 var profile_path = "user://training.cfg"
 
+# Offline debug saves only. The check digits detect typos, not cheating.
+var transfer = Button.new()
+var overlay = ColorRect.new()
+var entry = LineEdit.new()
+var notice = Label.new()
+var restore = Button.new()
+var copy = Button.new()
+
+func profile_code():
+	var body = "FB1-%d-" % finishes
+	for rank in ranks:
+		body += "%02d" % rank
+	body += "-%d" % int(awakened)
+	return body + "-%04d" % (body.hash() % 10000)
+
+func empty_profile():
+	return finishes == 0 and not awakened and frames.is_empty() and memory_frames.is_empty()
+
+func import_code(raw):
+	if running or cursor >= 0 or not empty_profile(): return false
+	var code = raw.strip_edges().to_upper()
+	var parts = code.split("-")
+	if parts.size()!=5 or parts[0]!="FB1" or parts[1].length()>9 or parts[2].length()!=10: return false
+	if not parts[1].is_valid_int() or not parts[2].is_valid_int() or parts[3] not in ["0","1"]: return false
+	var count = int(parts[1])
+	if count < 1: return false
+	var values = []
+	var spent = 0
+	for i in 5:
+		var value = int(parts[2].substr(i*2,2))
+		if value < 0 or value > CAP: return false
+		values.append(value)
+		spent += value
+	if spent > count: return false
+	var prior = ranks
+	finishes = count
+	ranks = values
+	awakened = parts[3]=="1"
+	if profile_code()!=code or not save_training():
+		finishes = 0
+		ranks = prior
+		awakened = false
+		return false
+	refresh_training()
+	show_course()
+	return true
+
+func open_profile():
+	if running or cursor>=0: return
+	entry.editable = empty_profile()
+	entry.text = "" if entry.editable else profile_code()
+	restore.visible = entry.editable
+	copy.visible = not entry.editable
+	notice.text = "Paste a code before your first race." if entry.editable else "Save this code for a fresh install. Replays stay on this device."
+	overlay.show()
+
+func apply_code():
+	if not import_code(entry.text):
+		notice.text = "Could not restore. Check the code or available storage."
+		return
+	open_profile()
+	notice.text = "Restored %d finishes and %d unspent points." % [finishes,points()]
+
+func setup_profile(hud):
+	hud.add_child(transfer)
+	transfer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	transfer.offset_left = -426
+	transfer.offset_right = -56
+	transfer.offset_top = 150
+	transfer.offset_bottom = 238
+	transfer.text = "TRANSFER PROFILE"
+	transfer.add_theme_font_size_override("font_size",22)
+	transfer.pressed.connect(open_profile)
+	hud.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color("120c28fa")
+	var panel = VBoxContainer.new()
+	overlay.add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.offset_left = -490
+	panel.offset_right = 490
+	panel.offset_top = 36
+	panel.add_theme_constant_override("separation",18)
+	var heading = Label.new()
+	heading.text = "FATEBREAKERS    /    OFFLINE PROFILE"
+	heading.add_theme_font_size_override("font_size",30)
+	panel.add_child(heading)
+	panel.add_child(notice)
+	notice.add_theme_font_size_override("font_size",24)
+	panel.add_child(entry)
+	entry.placeholder_text = "FB1-…"
+	entry.max_length = 40
+	entry.custom_minimum_size.y = 80
+	entry.add_theme_font_size_override("font_size",30)
+	var row = HBoxContainer.new()
+	panel.add_child(row)
+	var close = Button.new()
+	for button in [copy,restore,close]:
+		row.add_child(button)
+		button.custom_minimum_size.y = 90
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size",24)
+	copy.text = "COPY CODE"
+	copy.pressed.connect(func():
+		if entry.editable: return
+		DisplayServer.clipboard_set(entry.text)
+		notice.text = "Keep a copy in your notes before changing installs.")
+	restore.text = "RESTORE"
+	restore.pressed.connect(apply_code)
+	close.text = "BACK"
+	close.pressed.connect(overlay.hide)
+	overlay.hide()
+
 func points():
 	return mini(finishes, CAP * 5) - ranks.reduce(func(a,b): return a+b,0)
 
@@ -51,6 +164,9 @@ func load_snapshot(path):
 		if typeof(value) != TYPE_INT or value < 0 or value > CAP: return false
 		spent += value
 	if spent > count: return false
+	var flag = cfg.get_value("trial","awakened",false)
+	if typeof(flag)!=TYPE_BOOL: return false
+	awakened = awakened or flag
 	finishes = count
 	ranks = values
 	return true
@@ -59,6 +175,7 @@ func save_training():
 	var cfg = ConfigFile.new()
 	cfg.set_value("trial","finishes",finishes)
 	cfg.set_value("trial","ranks",ranks)
+	cfg.set_value("trial","awakened",awakened)
 	var file = ProjectSettings.globalize_path(profile_path)
 	if cfg.save(file+".tmp") != OK: return false
 	if DirAccess.rename_absolute(file+".tmp",file) != OK: return false
@@ -68,6 +185,7 @@ func save_training():
 	return true
 
 func train(index):
+	if overlay.visible: return
 	if running or cursor >= 0 or points() <= 0 or ranks[index] >= CAP: return
 	ranks[index] += 1
 	if not save_training():
@@ -154,6 +272,7 @@ func setup_course(hud):
 	show_course()
 
 func show_course():
+	transfer.show()
 	course.show()
 	gates.visible = storm
 	course.disabled = finishes < 1
@@ -161,6 +280,7 @@ func show_course():
 	if course.disabled: course.text = "02   /   FINISH 01 TO UNLOCK"
 
 func switch_course():
+	if overlay.visible: return
 	if running or cursor >= 0 or finishes < 1: return
 	storm = not storm
 	show_course()
@@ -237,6 +357,7 @@ func _ready():
 	halo.material_override = glow
 	add_child(halo)
 	setup_clips(hud)
+	setup_profile(hud)
 	render_race()
 	if test:
 		press()
@@ -339,6 +460,20 @@ func _ready():
 		print("PASS: early vs timed [place,seconds] ",early," ",timed)
 		switch_course()
 		assert(not storm and not gates.visible)
+		finishes = 12
+		ranks = [1,2,3,0,4]
+		var code = profile_code()
+		frames.clear()
+		memory_frames.clear()
+		finishes = 0
+		ranks = [0,0,0,0,0]
+		awakened = false
+		assert(not import_code(code+"9") and empty_profile())
+		assert(import_code(code) and points()==2 and awakened and not course.disabled)
+		assert(not import_code(code))
+		awakened = false
+		assert(read_training() and awakened and profile_code()==code)
+		print("PASS: profile round trip, bad code, overwrite protection, awakening persistence")
 		for suffix in ["",".bak"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+suffix))
 		for slot in ["finish","awakening"]:
@@ -408,11 +543,13 @@ func setup_clips(hud):
 	show_clips()
 
 func toggle_replay(memory = false):
+	if overlay.visible: return
 	if running: return
 	if cursor < 0:
 		playing = memory_frames if memory else frames
 		if playing.is_empty(): return
 		course.hide()
+		transfer.hide()
 		gates.visible = false
 		previous_title = title.text
 		cursor = 0
@@ -433,6 +570,7 @@ func toggle_replay(memory = false):
 
 
 func press():
+	if overlay.visible: return
 	if cursor >= 0: return
 	if running:
 		if not used and reveal<=0 and dist[0]<400:
@@ -441,6 +579,7 @@ func press():
 			action.disabled = true
 		return
 	course.hide()
+	transfer.hide()
 	race_time = 0.0
 	player_time = 0.0
 	training.hide()
