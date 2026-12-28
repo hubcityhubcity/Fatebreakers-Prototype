@@ -1,0 +1,9 @@
+# Android 0.1 | 2026-12-28
+
+Built from 8b936e7 on game/android-first. Package com.hubcitygames.fatebreakers, arm64-v8a, API 24 minimum, target 36. Debug SHA256 22ff94af2b9cd465d8f2d4718ca9891ab90a905a88f5a14a97c2a6dea879d60f.
+
+Rebuild from mobile with Godot 4.8 stable, matching Android templates, JDK 17, Android SDK platform 36, build tools 36.1.0, platform-tools and cmdline-tools/latest. Configure SDK, JDK and local debug key in editor settings. Never commit signing keys. Fresh environments may need setup again. Different debug signatures require uninstalling the previous test app, which removes its local save.
+
+Run godot --headless -- --test and check for PASS and no errors. Run godot --headless --export-debug Android ../Fatebreakers-0.1-debug.apk. Check export logs even on zero exit. Validate using apksigner verify --verbose, zipalign -c -P 16 4, aapt manifest inspection and unzip -tq.
+
+Three simulations passed. APK passed signature, alignment, launcher, landscape, asset and archive checks. Default icon, placeholder visuals, no device validation. Test first race without Overdrive to see the final stretch surge. Retry with Overdrive. Check touch targets, persistence after restart and frame pacing on S21 FE. Next add original launcher art, input and save regression tests, progression and cinematic replay. No multiplayer yet.
