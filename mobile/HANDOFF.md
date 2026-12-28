@@ -49,3 +49,9 @@ Articulated procedural prototype racer with distance-based stage movement and re
 Fatebreakers-0.8-debug.apk SHA256 ad6c9ee82e3e8baf0f6c3fd8fa619135d7a4e2f1790e70748d9f54794951f918. Separate trial08 install. FB1 transfer from 0.7 verified with independent data folders. Copy before racing. Replays stay local. Reuse private debug key if present.
 
 Added six-lane course map with active stage and live Headwind band, instanced track marks, ground crossings replacing overhead bars and slope-aware camera. Headless suite passed including 401 camera samples for lane centers, plus two-width layout and replay data checks. APK signatures, alignment, archive, launcher, ARM64 and scripts verified. Xvfb could not listen on local sockets. No rendered or phone verification. Prioritize hardware visual QA and progression balancing.
+
+## Android 0.9 | 2026-12-28
+
+Fatebreakers-0.9-debug.apk SHA256 8a49c66ab9c9892a4ee6e9afee84b863839d2f5da7c3ef533b00e270ec60f3e6. New debug key and separate trial09 package. Tested 0.8 FB1 import before racing. Replays stay local. Reuse private signing key if available.
+
+Skybreak cycles after Headwind at 30 finishes. Wind 310–370 m with stronger AI. Equal ranks 6 and 10 won with 310 m boost vs fifth and second with immediate use after awakening. Sub-tick crossing order verified. New frames store wind start and accept old frames. Headless regressions, migration, replay, unlock boundary and APK signature, alignment, contents, launcher and landscape passed. No physical phone or rendered test. Next prioritize device visual QA, cinematic polish and stage-specific progression.
