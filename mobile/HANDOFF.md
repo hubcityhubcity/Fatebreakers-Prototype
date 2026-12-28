@@ -43,3 +43,9 @@ Regression suite passed. Separate source and target directories across three God
 Fatebreakers-0.7-debug.apk SHA256 011d9480164d8c0c4935bddab9cc2a2c142414b64717abe4cb2a5fee44480139. Separate trial07 package after fresh environment. Reuse private key if present. Verified FB1 migration from actual 0.6 source to 0.7 in separate data directories before racing, including Willpower, awakening and unlock. Clips remain local.
 
 Articulated procedural prototype racer with distance-based stage movement and reveal pose. Headless pose repetition, stage samples and regression suite passed. APK v2/v3, alignment, integrity, launcher, ARM64 and packaged fighter script verified. No rendered or physical device check. Prioritize actual visual inspection, motion transitions, stage clarity and draw-call profiling. Avoid treating the prototype rig as final character art.
+
+## Android 0.8 | 2026-12-28
+
+Fatebreakers-0.8-debug.apk SHA256 ad6c9ee82e3e8baf0f6c3fd8fa619135d7a4e2f1790e70748d9f54794951f918. Separate trial08 install. FB1 transfer from 0.7 verified with independent data folders. Copy before racing. Replays stay local. Reuse private debug key if present.
+
+Added six-lane course map with active stage and live Headwind band, instanced track marks, ground crossings replacing overhead bars and slope-aware camera. Headless suite passed including 401 camera samples for lane centers, plus two-width layout and replay data checks. APK signatures, alignment, archive, launcher, ARM64 and scripts verified. Xvfb could not listen on local sockets. No rendered or phone verification. Prioritize hardware visual QA and progression balancing.
