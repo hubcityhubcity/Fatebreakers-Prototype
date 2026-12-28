@@ -22,6 +22,97 @@ var frames = []
 var cursor = -1
 var halo = MeshInstance3D.new()
 
+const SKILLS = ["Speed", "Strength", "Endurance", "Agility", "Willpower"]
+const EFFECTS = ["Run", "Climb", "Swim", "Fly", "Overdrive"]
+const CAP = 10
+var ranks = [0,0,0,0,0]
+var finishes = 0
+var training = VBoxContainer.new()
+var summary = Label.new()
+var choices = []
+var profile_path = "user://training.cfg"
+
+func points():
+	return mini(finishes, CAP * 5) - ranks.reduce(func(a,b): return a+b,0)
+
+func read_training():
+	if load_snapshot(profile_path): return true
+	return load_snapshot(profile_path + ".bak")
+
+func load_snapshot(path):
+	var cfg = ConfigFile.new()
+	if cfg.load(path) != OK: return false
+	var count = cfg.get_value("trial","finishes",-1)
+	var values = cfg.get_value("trial","ranks",[])
+	if typeof(count) != TYPE_INT or count < 0: return false
+	if typeof(values) != TYPE_ARRAY or values.size() != 5: return false
+	var spent = 0
+	for value in values:
+		if typeof(value) != TYPE_INT or value < 0 or value > CAP: return false
+		spent += value
+	if spent > count: return false
+	finishes = count
+	ranks = values
+	return true
+
+func save_training():
+	var cfg = ConfigFile.new()
+	cfg.set_value("trial","finishes",finishes)
+	cfg.set_value("trial","ranks",ranks)
+	var file = ProjectSettings.globalize_path(profile_path)
+	if cfg.save(file+".tmp") != OK: return false
+	if DirAccess.rename_absolute(file+".tmp",file) != OK: return false
+	# Preserve a verified second copy for a damaged primary on the next launch.
+	if cfg.save(file+".bak.tmp") == OK:
+		DirAccess.rename_absolute(file+".bak.tmp",file+".bak")
+	return true
+
+func train(index):
+	if running or cursor >= 0 or points() <= 0 or ranks[index] >= CAP: return
+	ranks[index] += 1
+	if not save_training():
+		ranks[index] -= 1
+		summary.text = "Save failed. Point refunded."
+		return
+	refresh_training()
+
+func refresh_training():
+	summary.text = "TRAIN    /    %d finishes     •     %d points available     •     Tap a stat to spend 1" % [finishes,points()]
+	if points() == 0:
+		summary.text = "TRAIN    /    %d finishes     •     %s" % [finishes, "All stats maxed" if finishes >= 50 else "Finish a trial to earn 1 point"]
+	for i in 5:
+		var effect = "+%.1f s" % (ranks[i]*.2) if i == 4 else "+%d%%" % (ranks[i]*2)
+		choices[i].text = "%s  %d\n%s  %s" % [SKILLS[i],ranks[i],EFFECTS[i],effect]
+		choices[i].disabled = points() == 0 or ranks[i] >= CAP
+
+func setup_training(hud):
+	if test:
+		profile_path = "user://automation-training.cfg"
+	else:
+		read_training()
+	hud.add_child(training)
+	training.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	training.offset_left = 56
+	training.offset_right = -56
+	training.offset_top = -316
+	training.offset_bottom = -170
+	training.add_child(summary)
+	summary.add_theme_font_size_override("font_size",24)
+	summary.add_theme_constant_override("outline_size",6)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	training.add_child(row)
+	for i in 5:
+		var button = Button.new()
+		button.custom_minimum_size.y = 98
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size",21)
+		button.add_theme_color_override("font_disabled_color",Color("cec4ee"))
+		button.pressed.connect(train.bind(i))
+		row.add_child(button)
+		choices.append(button)
+	refresh_training()
+
 func box(parent, size, pos, color):
 	var obj = MeshInstance3D.new()
 	var mesh = BoxMesh.new()
@@ -65,6 +156,7 @@ func _ready():
 			box(f,Vector3(.19,.75,.24),Vector3(side*.46,1.17,0),COLORS[i])
 	var hud = CanvasLayer.new()
 	add_child(hud)
+	setup_training(hud)
 	hud.add_child(title)
 	title.position = Vector2(48,38)
 	title.add_theme_font_size_override("font_size",32)
@@ -99,11 +191,14 @@ func _ready():
 		for i in 6000:
 			advance(.016)
 		assert(results.size()==6 and surge and awakened and not used)
+		assert(points() == 1 and training.visible)
 		var original = results.duplicate()
 		var seen = false
 		toggle_replay()
 		press()
 		assert(not running and not used)
+		train(1)
+		assert(points() == 1 and not training.visible)
 		while cursor >= 0:
 			if cursor < frames.size() and frames[cursor][1] > 0: seen = true
 			advance(.016)
@@ -119,6 +214,7 @@ func _ready():
 			advance(.016)
 		assert(results.size()==6 and not surge and used)
 		assert(frames.all(func(frame): return frame[1] <= 0))
+		assert(finishes == 2 and points() == 2)
 		print("PASS: ordinary retry replaces the previous highlight")
 		awakened = false
 		press()
@@ -136,6 +232,34 @@ func _ready():
 		advance(.5)
 		assert(dist == frozen and is_equal_approx(boost,4.5))
 		print("PASS: repeated press cannot extend boost, cinematic freezes race and boost")
+		train(2)
+		assert(points()==3)
+		while running: advance(.016)
+		assert(points()==4)
+		train(0)
+		train(4)
+		train(2)
+		train(1)
+		train(3)
+		assert(points()==0 and ranks==[1,1,1,0,1])
+		ranks.fill(0)
+		finishes = 0
+		assert(read_training() and finishes==4 and ranks==[1,1,1,0,1])
+		press()
+		step(.1)
+		assert(is_equal_approx(dist[0],.612))
+		press()
+		assert(is_equal_approx(boost,5.2))
+		var bad = ConfigFile.new()
+		bad.set_value("trial","finishes",1)
+		bad.set_value("trial","ranks",[2,0,0,0,0])
+		assert(bad.save(profile_path)==OK)
+		assert(not load_snapshot(profile_path))
+		finishes = 0
+		assert(read_training() and finishes==4 and points()==0)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+".bak"))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
+		print("PASS: training rewards, replay lockout, spending, reload, modifiers, bad save rejection")
 		print("PASS: finish, first surge, retry without surge")
 		get_tree().quit()
 
@@ -143,10 +267,12 @@ func toggle_replay():
 	if running or frames.is_empty(): return
 	if cursor < 0:
 		cursor = 0
+		training.hide()
 		action.hide()
 		replay.text = "EXIT REPLAY"
 	else:
 		cursor = -1
+		training.show()
 		action.show()
 		replay.text = "WATCH FINISH"
 		title.text = "FINISH    /    YOU PLACED #%d" % (results.find(0)+1)
@@ -157,9 +283,10 @@ func press():
 	if running:
 		if not used and reveal<=0 and dist[0]<400:
 			used = true
-			boost = 5.
+			boost = 5.0 + ranks[4]*.2
 			action.disabled = true
 		return
+	training.hide()
 	replay.hide()
 	frames.clear()
 	dist.fill(0.)
@@ -180,6 +307,7 @@ func step(dt):
 		if dist[i]>=400: continue
 		var speed = SPEED[i]
 		if i==0:
+			speed *= 1.0 + .02*ranks[int(dist[0]/100)]
 			if boost>0: speed *= 1.85
 			if surge: speed *= 1.45
 		dist[i] = minf(400,dist[i]+speed*dt)
@@ -201,6 +329,10 @@ func step(dt):
 	title.text = "%s   /   %d m   /   #%d    %s" % [STAGES[mini(3,int(dist[0]/100))],dist[0],results.find(0)+1 if results.has(0) else place,"SURGE" if surge else ""]
 	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
 	if results.size()==6:
+		finishes += 1
+		training.show()
+		refresh_training()
+		if not save_training(): summary.text = "Progress in memory only. Save failed."
 		replay.text = "WATCH FINISH"
 		replay.show()
 		running = false
