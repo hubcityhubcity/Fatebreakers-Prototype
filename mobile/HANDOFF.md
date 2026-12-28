@@ -13,3 +13,9 @@ Three simulations passed. APK passed signature, alignment, launcher, landscape, 
 Debug SHA256 83e256d75f5a05d0958bc2844b64263d1b22baee680551220dc71fefb1ecde0c. Use Fatebreakers-0.2-debug.apk with the above commands. New temporary debug key, separate package com.hubcitygames.fatebreakers.trial02 so 0.1 and its save stay intact. Never commit keys. Plan stable private signing before long-term progression.
 
 WATCH FINISH replays six positions, reveal camera and HUD from 275 m through finish. Current race only, memory only. New trial replaces the clip. No video export yet. Headless tests passed for replay completion, early exit, input isolation, retry replacing footage, once-only boost, cinematic pause and baseline finish/awakening. Signature v2/v3, alignment, APK integrity, landscape launcher, scene and ARM64 checks passed. Missing custom icon diagnostic persists. No physical device run. Next test touch layout, add saved training and durable replay.
+
+## Android 0.3 | 2026-12-28
+
+Fatebreakers-0.3-debug.apk SHA256 90de1f6f98ef22067b5ce0df5f8ac9826b7cd24e3bd31c682f32a37af622c829. Same trial02 package and signing certificate as 0.2, code 3. Keep signing key private and reuse if available. Upgrade expected, untested on hardware.
+
+Each completed race earns one point up to 50. Ten ranks per stat. First four add 2% per rank to corresponding stage, Willpower extends Overdrive by 0.2s per rank. Training uses validated local config plus backup independent of limit.save. Headless tests passed for reward and replay isolation, spend limits, modifiers, reload and backup recovery, earlier race checks and layout at 1280/1560 by 720. APK signature, alignment, launcher, integrity and ARM64 passed. Missing custom icon diagnostic remains. Next test actual device upgrade, add durable replay and progression beyond training. Review difficulty as training increases.
