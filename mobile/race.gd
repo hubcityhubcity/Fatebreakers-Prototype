@@ -185,6 +185,7 @@ func _ready():
 	glow.albedo_color = Color("ffb644")
 	halo.material_override = glow
 	add_child(halo)
+	setup_clips(hud)
 	render_race()
 	if test:
 		press()
@@ -215,6 +216,21 @@ func _ready():
 		assert(results.size()==6 and not surge and used)
 		assert(frames.all(func(frame): return frame[1] <= 0))
 		assert(finishes == 2 and points() == 2)
+		frames = load_clip("finish")
+		memory_frames = load_clip("awakening")
+		assert(not frames.is_empty() and frames.all(func(f): return f[1]<=0))
+		assert(memory_frames.any(func(f): return f[1]>0))
+		var restored_title = title.text
+		toggle_replay(true)
+		assert(cursor==0 and playing.size()==memory_frames.size())
+		while cursor>=0: advance(.016)
+		assert(title.text==restored_title and points()==2 and not surge)
+		var broken = FileAccess.open(clip_path("finish"),FileAccess.WRITE)
+		broken.store_32(1)
+		broken.store_32(999)
+		broken.close()
+		assert(load_clip("finish").is_empty() and not load_clip("awakening").is_empty())
+		print("PASS: saved finish and separate awakening reload, playback, truncated data isolation")
 		print("PASS: ordinary retry replaces the previous highlight")
 		awakened = false
 		press()
@@ -261,22 +277,93 @@ func _ready():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
 		print("PASS: training rewards, replay lockout, spending, reload, modifiers, bad save rejection")
 		print("PASS: finish, first surge, retry without surge")
+		for slot in ["finish","awakening"]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(clip_path(slot)))
 		get_tree().quit()
 
-func toggle_replay():
-	if running or frames.is_empty(): return
+var memory_button = Button.new()
+var memory_frames = []
+var playing = []
+var previous_title = ""
+
+func clip_path(slot):
+	return "user://" + ("test-" if test else "") + slot + ".clip"
+
+func save_clip(slot):
+	var path = ProjectSettings.globalize_path(clip_path(slot))
+	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
+	if not file: return false
+	file.store_32(1)
+	file.store_var(frames, false)
+	file.flush()
+	var ok = file.get_error() == OK
+	file.close()
+	return ok and DirAccess.rename_absolute(path+".tmp",path) == OK
+
+func load_clip(slot):
+	var path = clip_path(slot)
+	if not FileAccess.file_exists(path): return []
+	var file = FileAccess.open(path,FileAccess.READ)
+	if not file or file.get_length() > 1048576 or file.get_32() != 1: return []
+	var size = file.get_32()
+	if size != file.get_length()-8: return []
+	file.seek(4)
+	var data = file.get_var(false)
+	if typeof(data) != TYPE_ARRAY or data.is_empty() or data.size() > 3000: return []
+	var seen = false
+	for frame in data:
+		if typeof(frame) != TYPE_ARRAY or frame.size()!=3: return []
+		if typeof(frame[0]) != TYPE_ARRAY or frame[0].size()!=6: return []
+		for d in frame[0]:
+			if typeof(d)!=TYPE_FLOAT or not is_finite(d) or d<0 or d>400: return []
+		if typeof(frame[1])!=TYPE_FLOAT or not is_finite(frame[1]) or absf(frame[1])>2.5: return []
+		if typeof(frame[2])!=TYPE_STRING or frame[2].length()>128: return []
+		if frame[1]>0: seen = true
+	if slot=="awakening" and not seen: return []
+	if not data.back()[0].all(func(d): return d==400): return []
+	return data
+
+func show_clips():
+	replay.text = "WATCH FINISH"
+	replay.visible = not frames.is_empty()
+	memory_button.visible = not memory_frames.is_empty()
+
+func setup_clips(hud):
+	hud.add_child(memory_button)
+	memory_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	memory_button.offset_left = -175
+	memory_button.offset_right = 175
+	memory_button.offset_top = -150
+	memory_button.offset_bottom = -50
+	memory_button.text = "LIMIT BREAKER"
+	memory_button.add_theme_font_size_override("font_size",24)
+	memory_button.pressed.connect(toggle_replay.bind(true))
+	if not test:
+		frames = load_clip("finish")
+		memory_frames = load_clip("awakening")
+	show_clips()
+
+func toggle_replay(memory = false):
+	if running: return
 	if cursor < 0:
+		playing = memory_frames if memory else frames
+		if playing.is_empty(): return
+		previous_title = title.text
 		cursor = 0
 		training.hide()
 		action.hide()
+		memory_button.hide()
+		replay.show()
 		replay.text = "EXIT REPLAY"
 	else:
 		cursor = -1
+		playing = []
 		training.show()
 		action.show()
-		replay.text = "WATCH FINISH"
-		title.text = "FINISH    /    YOU PLACED #%d" % (results.find(0)+1)
+		show_clips()
+		title.text = previous_title
 		render_race()
+
 
 func press():
 	if cursor >= 0: return
@@ -288,6 +375,7 @@ func press():
 		return
 	training.hide()
 	replay.hide()
+	memory_button.hide()
 	frames.clear()
 	dist.fill(0.)
 	results.clear()
@@ -363,10 +451,10 @@ func render_race(positions = dist, remaining = reveal):
 # Store only the closing stretch. Playback never touches simulation or saves.
 func advance(dt):
 	if cursor >= 0:
-		if cursor == frames.size():
+		if cursor == playing.size():
 			toggle_replay()
 			return
-		var frame = frames[cursor]
+		var frame = playing[cursor]
 		title.text = "REPLAY    /    " + frame[2]
 		render_race(frame[0],frame[1])
 		cursor += 1
@@ -375,6 +463,12 @@ func advance(dt):
 		step(dt)
 		if dist[0] >= 275:
 			frames.append([dist.duplicate(),reveal,title.text])
+		if not running:
+			if not save_clip("finish"): summary.text = "Could not save the finish replay."
+			if surge and memory_frames.is_empty():
+				memory_frames = frames.duplicate()
+				if not save_clip("awakening"): summary.text = "Could not save the awakening replay."
+			show_clips()
 	render_race()
 
 func _physics_process(dt):
