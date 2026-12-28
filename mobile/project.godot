@@ -1,6 +1,7 @@
 config_version=5
 [application]
 config/name="Fatebreakers"
+config/icon="res://mark.svg"
 run/main_scene="res://race.tscn"
 [display]
 window/size/viewport_width=1280
