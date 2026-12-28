@@ -20,6 +20,8 @@ var test = "--test" in OS.get_cmdline_user_args()
 var replay = Button.new()
 var frames = []
 var cursor = -1
+var cinematic = preload("res://awakening.gd").new()
+var previewing = false
 var halo = MeshInstance3D.new()
 
 const SKILLS = ["Speed", "Strength", "Endurance", "Agility", "Willpower"]
@@ -77,6 +79,7 @@ func import_code(raw):
 		return false
 	refresh_training()
 	show_course()
+	show_clips()
 	return true
 
 func open_profile():
@@ -428,6 +431,8 @@ func _ready():
 	glow.albedo_color = Color("ffb644")
 	halo.material_override = glow
 	add_child(halo)
+	add_child(cinematic)
+	cinematic.build(hud)
 	setup_clips(hud)
 	setup_profile(hud)
 	render_race()
@@ -593,6 +598,20 @@ func _ready():
 		assert(not import_code(code))
 		awakened = false
 		assert(read_training() and awakened and profile_code()==code)
+		assert(memory_button.visible and memory_frames.is_empty())
+		toggle_replay(true)
+		assert(previewing)
+		var saved = profile_code()
+		var ticks_seen = 0
+		while cursor>=0:
+			advance(1./60)
+			if cursor>=0:
+				assert(cinematic.visible and not action.visible and not title.visible)
+				assert(camera.is_position_in_frustum(fighters[0].position+Vector3.UP*.68))
+				ticks_seen += 1
+		assert(ticks_seen == 150 and saved == profile_code() and memory_frames.is_empty())
+		assert(not cinematic.visible and title.visible and camera.fov==75.)
+		print("PASS: 150 preview frames, camera framing, UI reset and profile isolation")
 		print("PASS: profile round trip, bad code, overwrite protection, awakening persistence")
 		for suffix in ["",".bak"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+suffix))
@@ -646,7 +665,8 @@ func load_clip(slot):
 func show_clips():
 	replay.text = "WATCH FINISH"
 	replay.visible = not frames.is_empty()
-	memory_button.visible = not memory_frames.is_empty()
+	memory_button.visible = awakened or not memory_frames.is_empty()
+	memory_button.text = "PREVIEW AWAKENING" if memory_frames.is_empty() else "LIMIT BREAKER"
 
 func setup_clips(hud):
 	hud.add_child(memory_button)
@@ -668,6 +688,12 @@ func toggle_replay(memory = false):
 	if running: return
 	if cursor < 0:
 		playing = memory_frames if memory else frames
+		previewing = memory and awakened and memory_frames.is_empty()
+		if previewing:
+			playing = []
+			var ticks = Engine.physics_ticks_per_second
+			for tick in int(2.5*ticks):
+				playing.append([[300.,314.,310.,305.,297.,293.],2.5-float(tick)/ticks,"PREVIEW",0])
 		if playing.is_empty(): return
 		course.hide()
 		transfer.hide()
@@ -682,6 +708,7 @@ func toggle_replay(memory = false):
 		replay.text = "EXIT REPLAY"
 	else:
 		cursor = -1
+		previewing = false
 		playing = []
 		training.show()
 		action.show()
@@ -788,15 +815,17 @@ func render_race(positions = dist, remaining = reveal):
 	var p = point(positions[0])
 	camera.position = p+Vector3(0,8,13)
 	camera.look_at(point(positions[0]+4)+Vector3.UP*1.8)
+	camera.fov = 75.
+	cinematic.set_active(remaining > 0)
+	title.visible = remaining <= 0
+	action.visible = remaining <= 0 and cursor < 0
 	halo.visible = remaining > 0
 	if remaining > 0:
 		var phase = 1.0 - remaining / 2.5
 		halo.position = fighters[0].position + Vector3.UP * (-.75 + phase * 1.8)
 		halo.scale = Vector3.ONE * (.7 + 3.0 * pow(phase, 6))
 
-		var target = fighters[0].position+Vector3.UP*.27
-		camera.position = target+Vector3(3*sin(remaining*2),1,3*cos(remaining*2))
-		camera.look_at(target)
+		cinematic.sample(phase,fighters[0].position,camera,previewing)
 
 # Store only the closing stretch. Playback never touches simulation or saves.
 func advance(dt):
