@@ -244,9 +244,23 @@ func box(parent, size, pos, color):
 	obj.position = pos
 	return obj
 
-const WIND_START = 140.0
-const WIND_END = 200.0
+const SKY_START = 310
+const SKY_UNLOCK = 30
+const SKY_SPEEDS = [6.,8.05,7.81,7.54,7.31,7.12]
+var sky = false
+var playback_wind = 0
 var storm = false
+
+func wind_start():
+	return SKY_START if sky else (140 if storm else 0)
+
+func place_gates(start):
+	gates.visible = start > 0
+	for i in gates.get_child_count():
+		var marker = gates.get_child(i)
+		var distance = marker.get_meta("distance")
+		marker.position = point(start + distance - 140) + marker.get_meta("offset")
+
 var course = Button.new()
 var gates = Node3D.new()
 var race_time = 0.0
@@ -261,6 +275,10 @@ func setup_course(hud):
 				bar.rotation.x = -.5 if n==0 else .5
 		if d==140 or d==200:
 			box(gates,Vector3(16,.12,.4),point(d)+Vector3.UP*.12,"ffb045")
+	for marker in gates.get_children():
+		var d = roundi(-marker.position.z)
+		marker.set_meta("distance",d)
+		marker.set_meta("offset",marker.position-point(d))
 	hud.add_child(course)
 	course.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	course.offset_left = -426
@@ -274,20 +292,30 @@ func setup_course(hud):
 func show_course():
 	transfer.show()
 	course.show()
-	gates.visible = storm
+	place_gates(wind_start())
 	course.disabled = finishes < 1
 	course.text = "SWITCH TO TRIAL 01" if storm else "TRY 02   /   HEADWIND"
+	if storm and not sky and finishes>=SKY_UNLOCK: course.text = "TRY 03   /   SKYBREAK"
 	if course.disabled: course.text = "02   /   FINISH 01 TO UNLOCK"
 
 func switch_course():
 	if overlay.visible: return
 	if running or cursor >= 0 or finishes < 1: return
-	storm = not storm
+	if storm and not sky and finishes>=SKY_UNLOCK:
+		sky = true
+	else:
+		storm = not storm
+		sky = false
 	show_course()
 	title.text = "02    /    HEADWIND\n140–200 m   •   Overdrive cuts through wind" if storm else "01    /    ASCENSION\nYou are red"
 
+	if sky:
+		title.text = "03    /    SKYBREAK\nFlight headwind   •   310–370 m"
+	elif storm and finishes < SKY_UNLOCK:
+		title.text += "\nSkybreak unlocks at 30 finishes"
+
 func wind_at(d):
-	return storm and d>=WIND_START and d<WIND_END
+	return storm and d>=wind_start() and d<wind_start()+60
 
 func time_trial(trigger):
 	press()
@@ -523,6 +551,35 @@ func _ready():
 		print("PASS: early vs timed [place,seconds] ",early," ",timed)
 		switch_course()
 		assert(not storm and not gates.visible)
+		finishes = 29
+		switch_course()
+		switch_course()
+		assert(not storm and not sky)
+		finishes = 30
+		switch_course()
+		switch_course()
+		assert(sky and not wind_at(309.99) and wind_at(310) and not wind_at(370))
+		for level in [6,10]:
+			ranks.fill(level)
+			var early_sky = time_trial(0)
+			var timed_sky = time_trial(310)
+			print("Skybreak rank ",level," early ",early_sky," timed ",timed_sky)
+			assert(early_sky[0]>1 and timed_sky[0]==1)
+		switch_course()
+		frames = load_clip("finish")
+		toggle_replay()
+		advance(.016)
+		assert(course_map.wind_start==310 and gates.visible)
+		toggle_replay()
+		assert(not gates.visible and not storm)
+		print("PASS: Skybreak threshold, wind bounds, timing and saved gate replay")
+		press()
+		dist[0] = 399.92
+		dist[1] = 399.99
+		step(1./60)
+		assert(results==[1,0] and player_time<1./60)
+		print("PASS: same-tick photo finish")
+		running = false
 		finishes = 12
 		ranks = [1,2,3,0,4]
 		var code = profile_code()
@@ -574,7 +631,8 @@ func load_clip(slot):
 	if typeof(data) != TYPE_ARRAY or data.is_empty() or data.size() > 3000: return []
 	var seen = false
 	for frame in data:
-		if typeof(frame) != TYPE_ARRAY or frame.size()!=3: return []
+		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4]: return []
+		if frame.size()==4 and (typeof(frame[3])!=TYPE_INT or frame[3] not in [0,140,310]): return []
 		if typeof(frame[0]) != TYPE_ARRAY or frame[0].size()!=6: return []
 		for d in frame[0]:
 			if typeof(d)!=TYPE_FLOAT or not is_finite(d) or d<0 or d>400: return []
@@ -613,7 +671,8 @@ func toggle_replay(memory = false):
 		if playing.is_empty(): return
 		course.hide()
 		transfer.hide()
-		gates.visible = false
+		playback_wind = playing[0][3] if playing[0].size()==4 else 0
+		place_gates(playback_wind)
 		previous_title = title.text
 		cursor = 0
 		training.hide()
@@ -663,19 +722,26 @@ func step(dt):
 		reveal -= dt
 		if reveal<=0: action.disabled = used
 		return
+	var crossings = []
 	for i in 6:
 		if dist[i]>=400: continue
 		var speed = SPEED[i]
-		if storm and i==1: speed = 6.5
+		if sky: speed = SKY_SPEEDS[i]
+		elif storm and i==1: speed = 6.5
 		if wind_at(dist[i]) and (i!=0 or boost<=0): speed *= .6
 		if i==0:
 			speed *= 1.0 + .02*ranks[int(dist[0]/100)]
 			if boost>0: speed *= 1.85
 			if surge: speed *= 1.45
-		dist[i] = minf(400,dist[i]+speed*dt)
+		var before = dist[i]
+		dist[i] = minf(400,before+speed*dt)
 		if dist[i]>=400:
-			results.append(i)
-			if i==0: player_time = race_time+dt
+			var elapsed = (400.-before)/speed
+			crossings.append([elapsed,i])
+			if i==0: player_time = race_time+elapsed
+	# Resolve close finishes by sub-tick time, independent of simulation order.
+	crossings.sort_custom(func(a,b): return a[0]<b[0] if a[0]!=b[0] else a[1]<b[1])
+	for crossing in crossings: results.append(crossing[1])
 	race_time += dt
 	boost = maxf(0,boost-dt)
 	var place = 1
@@ -693,8 +759,8 @@ func step(dt):
 		return
 	title.text = "%s   /   %d m   /   #%d    %s" % [STAGES[mini(3,int(dist[0]/100))],dist[0],results.find(0)+1 if results.has(0) else place,"SURGE" if surge else ""]
 	if storm:
-		if dist[0]<WIND_START:
-			title.text += "\nHEADWIND IN %d m" % ceili(WIND_START-dist[0])
+		if dist[0]<wind_start():
+			title.text += "\nHEADWIND IN %d m" % ceili(wind_start()-dist[0])
 		elif wind_at(dist[0]):
 			title.text += "\n" + ("WIND BREAK" if boost>0 else "HEADWIND    /    −40%")
 		if not used: action.text = "PIERCE HEADWIND" if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
@@ -710,7 +776,7 @@ func step(dt):
 		action.disabled = false
 		action.text = "RACE AGAIN"
 		show_course()
-		title.text = "%s    /    #%d    /    %.2f s" % ["02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
+		title.text = "%s    /    #%d    /    %.2f s" % ["03 SKYBREAK" if sky else "02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
 
 func render_race(positions = dist, remaining = reveal):
 	for i in 6:
@@ -718,7 +784,7 @@ func render_race(positions = dist, remaining = reveal):
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
 		f.pose(positions[i],remaining if i==0 else 0.)
 	course_map.visible = (running or cursor>=0) and remaining<=0
-	if course_map.visible: course_map.show_field(positions,storm and cursor<0)
+	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
 	var p = point(positions[0])
 	camera.position = p+Vector3(0,8,13)
 	camera.look_at(point(positions[0]+4)+Vector3.UP*1.8)
@@ -746,7 +812,7 @@ func advance(dt):
 	if running:
 		step(dt)
 		if dist[0] >= 275:
-			frames.append([dist.duplicate(),reveal,title.text])
+			frames.append([dist.duplicate(),reveal,title.text,wind_start()])
 		if not running:
 			if not save_clip("finish"): summary.text = "Could not save the finish replay."
 			if surge and memory_frames.is_empty():
