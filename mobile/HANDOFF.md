@@ -7,3 +7,9 @@ Rebuild from mobile with Godot 4.8 stable, matching Android templates, JDK 17, A
 Run godot --headless -- --test and check for PASS and no errors. Run godot --headless --export-debug Android ../Fatebreakers-0.1-debug.apk. Check export logs even on zero exit. Validate using apksigner verify --verbose, zipalign -c -P 16 4, aapt manifest inspection and unzip -tq.
 
 Three simulations passed. APK passed signature, alignment, launcher, landscape, asset and archive checks. Default icon, placeholder visuals, no device validation. Test first race without Overdrive to see the final stretch surge. Retry with Overdrive. Check touch targets, persistence after restart and frame pacing on S21 FE. Next add original launcher art, input and save regression tests, progression and cinematic replay. No multiplayer yet.
+
+## Android 0.2 | 2026-12-28
+
+Debug SHA256 83e256d75f5a05d0958bc2844b64263d1b22baee680551220dc71fefb1ecde0c. Use Fatebreakers-0.2-debug.apk with the above commands. New temporary debug key, separate package com.hubcitygames.fatebreakers.trial02 so 0.1 and its save stay intact. Never commit keys. Plan stable private signing before long-term progression.
+
+WATCH FINISH replays six positions, reveal camera and HUD from 275 m through finish. Current race only, memory only. New trial replaces the clip. No video export yet. Headless tests passed for replay completion, early exit, input isolation, retry replacing footage, once-only boost, cinematic pause and baseline finish/awakening. Signature v2/v3, alignment, APK integrity, landscape launcher, scene and ARM64 checks passed. Missing custom icon diagnostic persists. No physical device run. Next test touch layout, add saved training and durable replay.
