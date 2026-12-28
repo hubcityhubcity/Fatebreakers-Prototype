@@ -55,3 +55,9 @@ Added six-lane course map with active stage and live Headwind band, instanced tr
 Fatebreakers-0.9-debug.apk SHA256 8a49c66ab9c9892a4ee6e9afee84b863839d2f5da7c3ef533b00e270ec60f3e6. New debug key and separate trial09 package. Tested 0.8 FB1 import before racing. Replays stay local. Reuse private signing key if available.
 
 Skybreak cycles after Headwind at 30 finishes. Wind 310–370 m with stronger AI. Equal ranks 6 and 10 won with 310 m boost vs fifth and second with immediate use after awakening. Sub-tick crossing order verified. New frames store wind start and accept old frames. Headless regressions, migration, replay, unlock boundary and APK signature, alignment, contents, launcher and landscape passed. No physical phone or rendered test. Next prioritize device visual QA, cinematic polish and stage-specific progression.
+
+## Android 0.10 | 2026-12-28
+
+Fatebreakers-0.10-debug.apk SHA256 c17d65d0a934a17cc05a4fe886fd385b1181ff602cc2acc14b51ed31ee7d77a4. Separate trial10 package after key reset. Restore 0.9 FB1 before racing. Reuse private key if present.
+
+Added synchronized Limit Breaker camera, 48 instanced sparks, title and letterbox. Awakening preview available only after unlocking without a saved local awakening clip. Uses staged positions, never writes rewards or clips. Headless regression suite, 150 preview frame projection checks and actual 0.9 transfer + early exit + next-race test passed. Verified signatures, alignment, archive, scripts, ARM64 and landscape launcher. No rendered/device check. Prioritize device framing and performance, gameplay feedback and earned progression. No video export yet.
