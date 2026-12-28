@@ -17,6 +17,11 @@ var reveal = 0.
 var awakened = false
 var test = "--test" in OS.get_cmdline_user_args()
 
+var replay = Button.new()
+var frames = []
+var cursor = -1
+var halo = MeshInstance3D.new()
+
 func box(parent, size, pos, color):
 	var obj = MeshInstance3D.new()
 	var mesh = BoxMesh.new()
@@ -73,33 +78,90 @@ func _ready():
 	action.add_theme_font_size_override("font_size",26)
 	action.pressed.connect(press)
 	action.text = "START TRIAL"
+	hud.add_child(replay)
+	replay.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	replay.offset_left = 56
+	replay.offset_right = 440
+	replay.offset_top = -150
+	replay.offset_bottom = -50
+	replay.add_theme_font_size_override("font_size",26)
+	replay.pressed.connect(toggle_replay)
+	replay.hide()
+	halo.mesh = TorusMesh.new()
+	var glow = StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color("ffb644")
+	halo.material_override = glow
+	add_child(halo)
 	render_race()
 	if test:
 		press()
 		for i in 6000:
-			step(.016)
+			advance(.016)
 		assert(results.size()==6 and surge and awakened and not used)
+		var original = results.duplicate()
+		var seen = false
+		toggle_replay()
+		press()
+		assert(not running and not used)
+		while cursor >= 0:
+			if cursor < frames.size() and frames[cursor][1] > 0: seen = true
+			advance(.016)
+		assert(seen and results == original and awakened and not used)
+		toggle_replay()
+		advance(.016)
+		toggle_replay()
+		assert(cursor == -1 and action.visible and results == original)
+		print("PASS: full awakening replay, input isolation and early exit")
 		press()
 		press()
 		for i in 6000:
-			step(.016)
+			advance(.016)
 		assert(results.size()==6 and not surge and used)
+		assert(frames.all(func(frame): return frame[1] <= 0))
+		print("PASS: ordinary retry replaces the previous highlight")
 		awakened = false
 		press()
 		press()
 		for i in 6000:
-			step(.016)
+			advance(.016)
 		assert(results[0]==0 and not awakened)
+		press()
+		press()
+		advance(.5)
+		press()
+		assert(is_equal_approx(boost,4.5))
+		reveal = 1.0
+		var frozen = dist.duplicate()
+		advance(.5)
+		assert(dist == frozen and is_equal_approx(boost,4.5))
+		print("PASS: repeated press cannot extend boost, cinematic freezes race and boost")
 		print("PASS: finish, first surge, retry without surge")
 		get_tree().quit()
 
+func toggle_replay():
+	if running or frames.is_empty(): return
+	if cursor < 0:
+		cursor = 0
+		action.hide()
+		replay.text = "EXIT REPLAY"
+	else:
+		cursor = -1
+		action.show()
+		replay.text = "WATCH FINISH"
+		title.text = "FINISH    /    YOU PLACED #%d" % (results.find(0)+1)
+		render_race()
+
 func press():
+	if cursor >= 0: return
 	if running:
-		if not used and reveal<=0:
+		if not used and reveal<=0 and dist[0]<400:
 			used = true
 			boost = 5.
 			action.disabled = true
 		return
+	replay.hide()
+	frames.clear()
 	dist.fill(0.)
 	results.clear()
 	running = true
@@ -139,26 +201,49 @@ func step(dt):
 	title.text = "%s   /   %d m   /   #%d    %s" % [STAGES[mini(3,int(dist[0]/100))],dist[0],results.find(0)+1 if results.has(0) else place,"SURGE" if surge else ""]
 	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
 	if results.size()==6:
+		replay.text = "WATCH FINISH"
+		replay.show()
 		running = false
 		action.disabled = false
 		action.text = "RACE AGAIN"
 		title.text = "FINISH    /    YOU PLACED #%d" % (results.find(0)+1)
 
-func render_race():
+func render_race(positions = dist, remaining = reveal):
 	for i in 6:
 		var f = fighters[i]
-		f.position = point(dist[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
-		f.rotation.x = -1.15 if dist[i]>=200 else -.16
+		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
+		f.rotation.x = -1.15 if positions[i]>=200 else -.16
 		for j in 4:
-			f.get_child(3+j).rotation.x = sin(dist[i]*2)*.8*(1 if j in [0,3] else -1)
-	var p = point(dist[0])
+			f.get_child(3+j).rotation.x = sin(positions[i]*2)*.8*(1 if j in [0,3] else -1)
+	var p = point(positions[0])
 	camera.position = p+Vector3(0,8,13)
 	camera.look_at(p+Vector3(0,3,-6))
-	if reveal>0:
+	halo.visible = remaining > 0
+	if remaining > 0:
+		var phase = 1.0 - remaining / 2.5
+		halo.position = fighters[0].position + Vector3.UP * (.2 + phase * 1.9)
+		halo.scale = Vector3.ONE * (.7 + 3.0 * pow(phase, 6))
+
 		var target = fighters[0].position+Vector3.UP
-		camera.position = target+Vector3(3*sin(reveal*2),1,3*cos(reveal*2))
+		camera.position = target+Vector3(3*sin(remaining*2),1,3*cos(remaining*2))
 		camera.look_at(target)
 
-func _physics_process(dt):
-	step(dt)
+# Store only the closing stretch. Playback never touches simulation or saves.
+func advance(dt):
+	if cursor >= 0:
+		if cursor == frames.size():
+			toggle_replay()
+			return
+		var frame = frames[cursor]
+		title.text = "REPLAY    /    " + frame[2]
+		render_race(frame[0],frame[1])
+		cursor += 1
+		return
+	if running:
+		step(dt)
+		if dist[0] >= 275:
+			frames.append([dist.duplicate(),reveal,title.text])
 	render_race()
+
+func _physics_process(dt):
+	advance(dt)
