@@ -37,3 +37,9 @@ Finish trial 01 once to unlock 02 Headwind. Same route with orange markers and 4
 Fatebreakers-0.6-debug.apk SHA256 3afe8b9454b49ea88e4df4bc3a10891c07e8bfd2040c09144b18e681737ef5bb. Separate trial06 package due to unavailable 0.5 key. Reuse private signing key if available. FB1 transfer starts here. Export current code after a finish, restore on blank compatible install before racing. Carries finishes, ranks, remaining points, Headwind eligibility and awakening flag. No clips or pre-0.6 import. Offline test format only, typo check is not proof of ownership. Never trust for competitive or unique item state.
 
 Regression suite passed. Separate source and target directories across three Godot processes confirmed UI transfer, restart, Willpower, unlock and no repeat surge. APK verified v2/v3, alignment, archive, launcher, landscape and ARM64. No physical keyboard, clipboard or S21 FE testing. Next improve character animation and presentation. Keep FB1 compatibility.
+
+## Android 0.7 | 2026-12-28
+
+Fatebreakers-0.7-debug.apk SHA256 011d9480164d8c0c4935bddab9cc2a2c142414b64717abe4cb2a5fee44480139. Separate trial07 package after fresh environment. Reuse private key if present. Verified FB1 migration from actual 0.6 source to 0.7 in separate data directories before racing, including Willpower, awakening and unlock. Clips remain local.
+
+Articulated procedural prototype racer with distance-based stage movement and reveal pose. Headless pose repetition, stage samples and regression suite passed. APK v2/v3, alignment, integrity, launcher, ARM64 and packaged fighter script verified. No rendered or physical device check. Prioritize actual visual inspection, motion transitions, stage clarity and draw-call profiling. Avoid treating the prototype rig as final character art.
