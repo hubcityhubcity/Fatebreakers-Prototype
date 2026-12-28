@@ -31,3 +31,9 @@ Latest completed finish and first completed awakening saved separately from 275 
 Fatebreakers-0.5-debug.apk SHA256 3f8b3d5eda02e3d8c35a1596dce34fe3e9fa96a357deceb7ef9d13f6c6173b2c. Fresh debug key and trial05 package to protect prior app. No progress transfer. Resolve secure signing continuity and save transfer before distributing further routine builds.
 
 Finish trial 01 once to unlock 02 Headwind. Same route with orange markers and 40% penalty from 140 m inclusive to 200 m exclusive. Active Overdrive cancels penalty. Rival 1 uses 6.5 m/s. With zero ranks and awakening spent, early boost placed second in 69.07 s vs timed first in 62.88 s. Headless regressions, two-process unlock, layout and replay passed. APK v2/v3 signatures, alignment, launcher, landscape, ARM64 and archive checked. Device testing outstanding. Review highly trained balance, character animation and profile continuity next.
+
+## Android 0.6 | 2026-12-28
+
+Fatebreakers-0.6-debug.apk SHA256 3afe8b9454b49ea88e4df4bc3a10891c07e8bfd2040c09144b18e681737ef5bb. Separate trial06 package due to unavailable 0.5 key. Reuse private signing key if available. FB1 transfer starts here. Export current code after a finish, restore on blank compatible install before racing. Carries finishes, ranks, remaining points, Headwind eligibility and awakening flag. No clips or pre-0.6 import. Offline test format only, typo check is not proof of ownership. Never trust for competitive or unique item state.
+
+Regression suite passed. Separate source and target directories across three Godot processes confirmed UI transfer, restart, Willpower, unlock and no repeat surge. APK verified v2/v3, alignment, archive, launcher, landscape and ARM64. No physical keyboard, clipboard or S21 FE testing. Next improve character animation and presentation. Keep FB1 compatibility.
