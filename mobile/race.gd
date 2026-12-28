@@ -126,6 +126,56 @@ func box(parent, size, pos, color):
 	obj.position = pos
 	return obj
 
+const WIND_START = 140.0
+const WIND_END = 200.0
+var storm = false
+var course = Button.new()
+var gates = Node3D.new()
+var race_time = 0.0
+var player_time = 0.0
+
+func setup_course(hud):
+	add_child(gates)
+	for d in range(140,201,10):
+		for side in [-1,1]:
+			for n in 2:
+				var bar = box(gates,Vector3(.20,.18,1.55),point(d)+Vector3(7.4*side,1.4+n*.68,0),"ff814b")
+				bar.rotation.x = -.5 if n==0 else .5
+		if d==140 or d==200:
+			box(gates,Vector3(16,.12,.4),point(d)+Vector3.UP*.12,"ffb045")
+	hud.add_child(course)
+	course.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	course.offset_left = -426
+	course.offset_right = -56
+	course.offset_top = 38
+	course.offset_bottom = 136
+	course.add_theme_font_size_override("font_size",23)
+	course.pressed.connect(switch_course)
+	show_course()
+
+func show_course():
+	course.show()
+	gates.visible = storm
+	course.disabled = finishes < 1
+	course.text = "SWITCH TO TRIAL 01" if storm else "TRY 02   /   HEADWIND"
+	if course.disabled: course.text = "02   /   FINISH 01 TO UNLOCK"
+
+func switch_course():
+	if running or cursor >= 0 or finishes < 1: return
+	storm = not storm
+	show_course()
+	title.text = "02    /    HEADWIND\n140–200 m   •   Overdrive cuts through wind" if storm else "01    /    ASCENSION\nYou are red"
+
+func wind_at(d):
+	return storm and d>=WIND_START and d<WIND_END
+
+func time_trial(trigger):
+	press()
+	while running:
+		if not used and dist[0]>=trigger: press()
+		advance(1./60)
+	return [results.find(0)+1,player_time]
+
 func point(d):
 	return Vector3(0,clampf(d-100,0,100)*0.7+maxf(0,d-300)*0.35,-d)
 
@@ -157,6 +207,7 @@ func _ready():
 	var hud = CanvasLayer.new()
 	add_child(hud)
 	setup_training(hud)
+	setup_course(hud)
 	hud.add_child(title)
 	title.position = Vector2(48,38)
 	title.add_theme_font_size_override("font_size",32)
@@ -277,6 +328,19 @@ func _ready():
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
 		print("PASS: training rewards, replay lockout, spending, reload, modifiers, bad save rejection")
 		print("PASS: finish, first surge, retry without surge")
+		while running: advance(.016)
+		ranks.fill(0)
+		awakened = true
+		switch_course()
+		assert(storm and not wind_at(139.99) and wind_at(140) and not wind_at(200))
+		var early = time_trial(0)
+		var timed = time_trial(140)
+		assert(early[0]>1 and timed[0]==1 and timed[1]<early[1])
+		print("PASS: early vs timed [place,seconds] ",early," ",timed)
+		switch_course()
+		assert(not storm and not gates.visible)
+		for suffix in ["",".bak"]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+suffix))
 		for slot in ["finish","awakening"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(clip_path(slot)))
 		get_tree().quit()
@@ -348,6 +412,8 @@ func toggle_replay(memory = false):
 	if cursor < 0:
 		playing = memory_frames if memory else frames
 		if playing.is_empty(): return
+		course.hide()
+		gates.visible = false
 		previous_title = title.text
 		cursor = 0
 		training.hide()
@@ -361,6 +427,7 @@ func toggle_replay(memory = false):
 		training.show()
 		action.show()
 		show_clips()
+		show_course()
 		title.text = previous_title
 		render_race()
 
@@ -373,6 +440,9 @@ func press():
 			boost = 5.0 + ranks[4]*.2
 			action.disabled = true
 		return
+	course.hide()
+	race_time = 0.0
+	player_time = 0.0
 	training.hide()
 	replay.hide()
 	memory_button.hide()
@@ -394,12 +464,17 @@ func step(dt):
 	for i in 6:
 		if dist[i]>=400: continue
 		var speed = SPEED[i]
+		if storm and i==1: speed = 6.5
+		if wind_at(dist[i]) and (i!=0 or boost<=0): speed *= .6
 		if i==0:
 			speed *= 1.0 + .02*ranks[int(dist[0]/100)]
 			if boost>0: speed *= 1.85
 			if surge: speed *= 1.45
 		dist[i] = minf(400,dist[i]+speed*dt)
-		if dist[i]>=400: results.append(i)
+		if dist[i]>=400:
+			results.append(i)
+			if i==0: player_time = race_time+dt
+	race_time += dt
 	boost = maxf(0,boost-dt)
 	var place = 1
 	for d in dist:
@@ -415,6 +490,12 @@ func step(dt):
 			if save: save.store_8(1)
 		return
 	title.text = "%s   /   %d m   /   #%d    %s" % [STAGES[mini(3,int(dist[0]/100))],dist[0],results.find(0)+1 if results.has(0) else place,"SURGE" if surge else ""]
+	if storm:
+		if dist[0]<WIND_START:
+			title.text += "\nHEADWIND IN %d m" % ceili(WIND_START-dist[0])
+		elif wind_at(dist[0]):
+			title.text += "\n" + ("WIND BREAK" if boost>0 else "HEADWIND    /    −40%")
+		if not used: action.text = "PIERCE HEADWIND" if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
 	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
 	if results.size()==6:
 		finishes += 1
@@ -426,7 +507,8 @@ func step(dt):
 		running = false
 		action.disabled = false
 		action.text = "RACE AGAIN"
-		title.text = "FINISH    /    YOU PLACED #%d" % (results.find(0)+1)
+		show_course()
+		title.text = "%s    /    #%d    /    %.2f s" % ["02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
 
 func render_race(positions = dist, remaining = reveal):
 	for i in 6:
