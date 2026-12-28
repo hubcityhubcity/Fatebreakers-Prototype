@@ -296,6 +296,42 @@ func time_trial(trigger):
 		advance(1./60)
 	return [results.find(0)+1,player_time]
 
+var course_map = preload("res://course_map.gd").new()
+
+# One instanced draw per stage for repeating track marks.
+func stage_marks(track, stage, length):
+	var marks = MultiMesh.new()
+	marks.transform_format = MultiMesh.TRANSFORM_3D
+	marks.mesh = BoxMesh.new()
+	var transforms = []
+	var spacing = [10.,2.5,5.,9.][stage]
+	for i in int(length / spacing):
+		var at = length*.5 - (i+.5)*spacing
+		for lane in 6:
+			var x = (lane-2.5)*2.5
+			match stage:
+				0:
+					transforms.append(Transform3D(Basis.from_scale(Vector3(.11,.02,2.2)),Vector3(x,.12,at)))
+				1:
+					transforms.append(Transform3D(Basis.from_scale(Vector3(1.82,.06,.15)),Vector3(x,.13,at)))
+				2:
+					for j in 3:
+						var offset = sin(i*2.7+lane+j)*.26
+						transforms.append(Transform3D(Basis.from_scale(Vector3(.46,.015,.075)),Vector3(x+(j-1)*.52,.12,at+offset)))
+				3:
+					for side in [-1,1]:
+						var arrow = Basis(Vector3.UP,-side*.8)*Basis.from_scale(Vector3(1.05,.03,.15))
+						transforms.append(Transform3D(arrow,Vector3(x+.36*side,.12,at)))
+	marks.instance_count = transforms.size()
+	for i in transforms.size(): marks.set_instance_transform(i,transforms[i])
+	var group = MultiMeshInstance3D.new()
+	group.multimesh = marks
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(course_map.PALETTE[stage]).darkened(.32)
+	group.material_override = mat
+	track.add_child(group)
+
 func point(d):
 	return Vector3(0,clampf(d-100,0,100)*0.7+maxf(0,d-300)*0.35,-d)
 
@@ -307,13 +343,16 @@ func _ready():
 		var b = point(s*100+100)
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
 		track.rotation.x = atan2(b.y-a.y,100)
+		stage_marks(track,s,a.distance_to(b))
 		for lane in 7:
 			box(track,Vector3(.045,.02,a.distance_to(b)),Vector3((lane-3)*2.5,.11,0),"8270c5")
 	for i in 41:
 		for side in [-1,1]:
 			box(self,Vector3(.2,4,.3),point(i*10)+Vector3(side*8,2,0),"ad74ff" if i%10 else "ffda87")
 		if i%10==0:
-			box(self,Vector3(16,.2,.25),point(i*10)+Vector3.UP*4,"ffda87")
+			for tile in 32:
+				if tile%2==0: continue
+				box(self,Vector3(.5,.035,.35),point(i*10)+Vector3(tile*.5-7.75,.08,0),"fff8e0")
 	for i in 6:
 		var f = preload("res://fighter.gd").new()
 		add_child(f)
@@ -321,9 +360,19 @@ func _ready():
 		fighters.append(f)
 	var hud = CanvasLayer.new()
 	add_child(hud)
+	hud.add_child(course_map)
+	course_map.colors = COLORS
+	course_map.stages = STAGES
+	course_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	course_map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	course_map.offset_left = -512
+	course_map.offset_right = -56
+	course_map.offset_top = 34
+	course_map.offset_bottom = 168
 	setup_training(hud)
 	setup_course(hud)
 	hud.add_child(title)
+	title.add_theme_constant_override("outline_size",7)
 	title.position = Vector2(48,38)
 	title.add_theme_font_size_override("font_size",32)
 	title.text = "FATEBREAKERS    /    ASCENSION TRIAL   01\nYou are red"
@@ -355,12 +404,19 @@ func _ready():
 	setup_profile(hud)
 	render_race()
 	if test:
+		assert(not course_map.visible)
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
 		assert(fighters[2].rotation.x < -1.5 and fighters[3].rotation.x < -1.)
 		assert(fighters[1].torso.rotation.x < runner.torso.rotation.x)
 		assert(fighters[5].rotation.x == 0.)
+		for meter in range(401):
+			render_race([meter,meter,meter,meter,meter,meter],0.)
+			for racer in fighters:
+				assert(camera.is_position_in_frustum(racer.global_position))
+		render_race(sample,0.)
+		print("PASS: six lanes inside camera frustum at all 401 course samples")
 		var pose = runner.limbs[0][3].global_transform
 		render_race([300.,300.,300.,300.,300.,300.],1.25)
 		assert(absf(runner.rotation.x)<.01 and halo.visible)
@@ -661,9 +717,11 @@ func render_race(positions = dist, remaining = reveal):
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
 		f.pose(positions[i],remaining if i==0 else 0.)
+	course_map.visible = (running or cursor>=0) and remaining<=0
+	if course_map.visible: course_map.show_field(positions,storm and cursor<0)
 	var p = point(positions[0])
 	camera.position = p+Vector3(0,8,13)
-	camera.look_at(p+Vector3(0,3,-6))
+	camera.look_at(point(positions[0]+4)+Vector3.UP*1.8)
 	halo.visible = remaining > 0
 	if remaining > 0:
 		var phase = 1.0 - remaining / 2.5
