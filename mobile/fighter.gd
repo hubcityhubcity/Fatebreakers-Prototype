@@ -134,9 +134,11 @@ func build(color, style := 0):
 		finish_joint(hip)
 		shape(Vector3(0,-.2,0),Vector3(.175,.46,.186),INK,.72)
 		shape(Vector3(0,-.347,0),Vector3(.17,.13,.18),tint)
-		shape(Vector3(0,-.413,-.06),Vector3(.192,.112,.34),PLATE,1.06)
-		shape(Vector3(0,-.479,-.06),Vector3(.201,.042,.354),canvas)
 		finish_joint(knee)
+		var ankle = pivot(knee,Vector3(0,-.43,0))
+		shape(Vector3(0,.017,-.06),Vector3(.192,.112,.34),PLATE,1.06)
+		shape(Vector3(0,-.049,-.06),Vector3(.201,.042,.354),canvas)
+		finish_joint(ankle)
 		shape(Vector3(0,-.109,0),Vector3(.208,.357,.224),tint,.84)
 		shape(Vector3(0,-.254,0),Vector3(.201,.052,.216),canvas)
 		shape(Vector3(0,-.308,0),Vector3(.177,.072,.181),skin)
@@ -146,7 +148,7 @@ func build(color, style := 0):
 		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint)
 		shape(Vector3(0,-.35,0),Vector3(.14,.15,.145),skin,.94)
 		finish_joint(elbow)
-		limbs.append([hip,knee,shoulder,elbow])
+		limbs.append([hip,knee,shoulder,elbow,ankle])
 
 # Fixed pool per lane. Water space stays level when the swimmer rolls.
 var foam := MultiMeshInstance3D.new()
@@ -202,9 +204,47 @@ func water_pose(d: float, surface: Vector3):
 			foam.multimesh.set_instance_transform(slot,Transform3D(Basis(Vector3.UP,side*.19)*Basis.from_scale(size),pos))
 			foam.multimesh.set_instance_color(slot,color)
 
+# Track-local coordinates: travel along -Z, height along the slope normal.
+const RUNG := .88
+const SLOPE := .7
+const TOP := .20
+const HIP_HEIGHT := .68
+const LEAN := -1.45
+const PLANT := .36
+
+# Opposite palm and sole anchor on adjacent rungs. The hold stays fixed
+# through the support phase, then the limb lifts and reaches past it.
+func grip(distance: float, parity: int, ahead: float) -> Vector2:
+	var offset := (parity+.5)*RUNG
+	var stride := RUNG*2.
+	var phase := fposmod(distance+ahead-offset+PLANT,stride)
+	var reach := smoothstep(2.*PLANT,stride,phase)
+	return Vector2(ahead+PLANT-phase+stride*reach,.145*sin(PI*reach))
+
+# Two-link solution in the sagittal plane, with opposite elbow/knee bends.
+func solve_joint(forward: float, down: float, upper: float, lower: float, sign_bend: float) -> Vector2:
+	var cosine := (forward*forward+down*down-upper*upper-lower*lower)/(2.*upper*lower)
+	var bend := sign_bend*acos(clampf(cosine,-1.,1.))
+	var start := atan2(forward,down)-atan2(lower*sin(bend),upper+lower*cos(bend))
+	return Vector2(start,bend)
+
+func climb_limb(joints: Array, distance: float, side: int, weight: float):
+	var palm := grip(distance,side,.50)
+	var sole := grip(distance,side,.50-RUNG)
+	var arm := solve_joint(palm.x+.51*sin(LEAN),HIP_HEIGHT+.51*cos(LEAN)-TOP-.065-palm.y,.325,.35,1.)
+	var leg := solve_joint(sole.x,HIP_HEIGHT-TOP-.07-sole.y,.43,.43,-1.)
+	joints[0].rotation.x = lerpf(joints[0].rotation.x,leg.x,weight)
+	joints[1].rotation.x = lerpf(joints[1].rotation.x,leg.y,weight)
+	joints[2].rotation.x = lerpf(joints[2].rotation.x,arm.x-LEAN,weight)
+	joints[2].rotation.z *= 1.-weight
+	joints[3].rotation.x = lerpf(joints[3].rotation.x,arm.y,weight)
+	joints[4].rotation.x = -(leg.x+leg.y)*weight
+
 func pose(d: float, reveal: float):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
+	var support := smoothstep(100.,102.,d)*(1.-smoothstep(198.,200.,d))
+	var distance := (d-100.)*sqrt(1.+SLOPE*SLOPE)
 	var prone = smoothstep(198.,202.,d)*moving
 	var flying = smoothstep(298.,302.,d)*moving
 	var swimming = prone-flying
@@ -221,6 +261,12 @@ func pose(d: float, reveal: float):
 	torso.rotation.x = (-.19-.28*climb)*moving*(1.-prone)
 	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet
 	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.42+.12*sin(d*.35)) + .2*burst
+	if support>0.:
+		var slope := atan(SLOPE)
+		rotation.x = lerpf(tilt,slope,support)
+		torso.rotation.x = lerpf(torso.rotation.x,LEAN,support)
+		torso.rotation.y *= 1.-support
+		position = position.lerp(surface-Vector3.UP*.11+Vector3.UP.rotated(Vector3.RIGHT,slope)*HIP_HEIGHT,support)
 	scarf.position = torso.transform * Vector3(0,.61,.21)
 	scarf.rotation = Vector3(-tilt+.24+.19*sin(phase)*moving,.18*swing,0)
 	clasp.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
@@ -242,6 +288,8 @@ func pose(d: float, reveal: float):
 		joints[2].rotation.x = lerp_angle(arm,2.87,glide)
 		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+.28*glide+1.24*burst)
 		joints[3].rotation.x = moving*(1.32-.5*climb)*(1.-prone)+wet*(.79*pull+1.23*recovery)
+		joints[4].rotation.x = 0.
+		if support>0.: climb_limb(joints,distance,i,support)
 	water_pose(d,surface)
 
 # One instanced mesh for both fans of tapered Limit Breaker crystals.
