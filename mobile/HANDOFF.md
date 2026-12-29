@@ -115,3 +115,9 @@ Undertow after 40 finishes, green swim current 240–300 m halves speed outside 
 Fatebreakers-0.19-debug.apk SHA256 c6ed2927e23daae24ce6f0419d4d334ad7a4fc9e72788079a1f6a0b15240eeee. Separate trial19 after key reset. Restore FB1/FB2/FB3 before first race. Replays remain local.
 
 Choose Trial opens four cards with hazards, gold times, unlock progress, personal records and gap to gold. Direct selection replaces cycling. 24 headless PASS groups plus six simulated replay and selector touch groups at 1280, 1560 and 1600 wide. APK v2/v3, alignment, archive, scripts, ARM64 and landscape launcher verified. No phone rendering or device performance test. Next prioritize device QA and improving the first race experience.
+
+## Android 0.20 | 2026-12-29
+
+Fatebreakers-0.20-debug.apk SHA256 884003a77514aba64e7891f6dedbab78010a012eefab6139fa987c57aeadd938. Separate trial20 after key reset. Restore FB1/FB2/FB3 before first race. Replays stay local.
+
+UI tap_action adds 3-second start lights before physics. Direct press remains immediate for simulations. Hazard prompts, boost meter and first point reminder. 24 headless PASS groups, 9 touch groups at three widths. Fresh first surge, replay isolation and timed Headwind win passed with identical 62.875833 seconds with and without countdown. APK v2/v3 signatures, alignment, archive, scripts, ARM64 and landscape launcher verified. Device rendering and performance still unverified. Next consider pause/resume on interruptions and device QA.
