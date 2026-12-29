@@ -106,6 +106,28 @@ func check():
 		assert(game.pause_screen.visible)
 		await tap(game.resume_button.get_global_rect().get_center())
 		assert(not game.action.disabled and game.race_time==0)
+		var flags = [game.storm,game.tide,game.sky]
+		var input_rect = game.action.get_global_rect()
+		game.storm = true
+		for trial in 3:
+			game.sky = trial==1
+			game.tide = trial==2
+			for gap in [20.,.2,0.]:
+				game.dist[0] = game.wind_start()-gap
+				game.guide()
+				await process_frame
+				assert(("Wait to tap" if gap>0 else "Tap now") in game.coach.text)
+				assert(not game.coach.get_global_rect().intersects(input_rect))
+				assert(game.action.get_global_rect()==input_rect and not game.action.disabled)
+		game.storm = flags[0]
+		game.tide = flags[1]
+		game.sky = flags[2]
+		game.dist[0] = 0.
+		game.guide()
+		game.render_race([46.,39.,46.,53.,55.,38.],0.)
+		assert(game.camera.fov==54. and game.action.visible)
+		assert(game.action.get_global_rect()==input_rect)
+		print("PASS: timing prompt, rivalry framing and fixed boost target at ",width)
 		await tap(game.action.get_global_rect().get_center())
 		for tick in 60: game.advance(1./60)
 		await tap(game.action.get_global_rect().get_center())
