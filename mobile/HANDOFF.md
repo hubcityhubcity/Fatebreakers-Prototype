@@ -145,3 +145,18 @@ Limit Breaker cosmetic mantle uses eight instanced crystals. Reveal tied to cine
 Fatebreakers-0.24-debug.apk SHA256 917159f180d33d471cdcecc9d2f94c7d44b51d1eff2ad1c6d1efeadd1fc4dd7a. Separate trial24 after key reset. FB1/FB2/FB3 before racing. Graphics Test safe before import.
 
 Choose Trial > Graphics Test. 14.5 s demonstration of all stages and Limit Breaker with resolution, average process FPS, longest interval and count over 50 ms. Preview only. 26 regression, 15 simulated touch and five recovery phases passed. Real-time headless preview exited with empty profile. APK signatures v2/v3, alignment, archive, assets, ARM64 and landscape verified. Actual Galaxy rendering and frame pacing still unknown. User reported prior links opened blank chat. Offer Library search fallback.
+
+## Android 0.25 | 2026-12-29
+
+William installed 0.24 on Galaxy S21 FE. His two Graphics Test screenshots at 2340×1080 showed 58.4 average process FPS, 492.8 ms longest interval, one >50 ms on first run, then 60.1 average, 60.7 ms longest and one >50 ms on immediate repeat. Prototype-only process timing, no rendered-frame guarantee. Initial loading or shader stutter is a hypothesis. Compare the same two runs on 0.25 against the 60 FPS target.
+
+[Fatebreakers-0.25-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-e0da95cea78c819187407d3a20b17072_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-e0da95cea78c819187407d3a20b17072_ff42dff4b4d081919d9fd54f2d291234
+SHA256 cdb13df4193ddc1d4e0ccbc632435e0f609f4374da568f95265f8ad1bb352a6d
+27723469 bytes. Separate trial25 due to fresh debug signing key. Keep 0.24 installed. Transfer FB1/2/3 before racing. Graphics Test safe before transfer.
+
+Articulated underdog prototype with tapered face, coils, fade, layered hood, cross-body pouch, clasp, cargos and high-tops. Six cosmetic presets, no creator UI yet. Base mesh instances per fighter 20 to 11, triangles 540 to 2064, excluding mantle and earned ribbons. Inspected projected geometry and checked finite vertex bounds. No new device rendering measurements. Godot 4.8 stable, SDK 36, build tools 36.1.0. Fixed ribbon attachment regression. Passed 26 race/profile checks, 15 touch checks and five recovery phases. APK v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and compiled assets checked.
+
+Next bounded pass is water contact, wake and strokes. Then climbing holds and foot placement, flight posture and banking, terrain, camera and charge. Preserve Graphics Test and profile compatibility. Keep future character creation cosmetic with diverse Black facial structures, coils, locs, braids, fades and afros. Keep identity recognizable through growth, permanent visible scars and evolving rebirth mark, earned signature clothing and a single fixed power-linked aura. Power changes traversal, baseline traversal eventually available to all eligible entrants.
+
+Future ten-second start has three normal timing locks and recoverable misses. Keep exceptional legendary eligibility and fourth lock completely undisclosed in player UI. Solo rebirth increases grind and mastery demands, carries real stat benefits, removes gear on success and silently returns limited gear to the world without fixed location or public timer. Failure consequences and rarity quantities undecided.
