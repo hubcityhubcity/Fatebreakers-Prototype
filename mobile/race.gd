@@ -124,7 +124,7 @@ func import_code(raw):
 	return true
 
 func edit_training():
-	if running or cursor>=0 or overlay.visible or finishes<1: return
+	if selector.visible or running or cursor>=0 or overlay.visible or finishes<1: return
 	rebuild.begin(ranks,mini(finishes,CAP*5))
 
 func commit_training(values):
@@ -140,7 +140,7 @@ func commit_training(values):
 	rebuild.hide()
 
 func open_profile():
-	if rebuild.visible: return
+	if selector.visible or rebuild.visible: return
 	if running or cursor>=0: return
 	entry.editable = empty_profile()
 	entry.text = "" if entry.editable else profile_code()
@@ -263,7 +263,7 @@ func save_training():
 	return true
 
 func train(index):
-	if overlay.visible or rebuild.visible: return
+	if selector.visible or overlay.visible or rebuild.visible: return
 	if running or cursor >= 0 or points() <= 0 or ranks[index] >= CAP: return
 	ranks[index] += 1
 	if not save_training():
@@ -461,7 +461,7 @@ func setup_course(hud):
 	course.offset_top = 38
 	course.offset_bottom = 136
 	course.add_theme_font_size_override("font_size",23)
-	course.pressed.connect(switch_course)
+	course.pressed.connect(open_selector)
 	show_course()
 
 func show_course():
@@ -471,24 +471,84 @@ func show_course():
 	transfer.show()
 	course.show()
 	place_gates(wind_start())
-	course.disabled = finishes < 1
-	course.text = "SWITCH TO TRIAL 01" if storm else "TRY 02   /   HEADWIND"
-	if storm and not sky and not tide and finishes>=SKY_UNLOCK: course.text = "TRY 03   /   SKYBREAK"
-	if sky and finishes>=TIDE_UNLOCK: course.text = "TRY 04   /   UNDERTOW"
-	if course.disabled: course.text = "02   /   FINISH 01 TO UNLOCK"
+	course.text = "CHOOSE TRIAL    /    %02d" % (selected_trial()+1)
 
-func switch_course():
-	if overlay.visible or rebuild.visible: return
-	if running or cursor >= 0 or finishes < 1: return
-	if sky and finishes>=TIDE_UNLOCK:
-		sky = false
-		tide = true
-	elif storm and not sky and not tide and finishes>=SKY_UNLOCK:
-		sky = true
-	else:
-		storm = not storm
-		sky = false
-		tide = false
+const UNLOCK_AT = [0,1,SKY_UNLOCK,TIDE_UNLOCK]
+const TRIAL_NAMES = ["ASCENSION","HEADWIND","SKYBREAK","UNDERTOW"]
+const CONDITIONS = ["Open course   •   No wind","Climb   •   140–200 m headwind","Flight   •   310–370 m headwind","Swim   •   240–300 m current"]
+var selector = ColorRect.new()
+var cards = []
+var dismiss = Button.new()
+var menu_title = Label.new()
+
+func selected_trial():
+	return RECORD_KEYS.find(str(wind_start()))
+
+func setup_selector(hud):
+	hud.add_child(selector)
+	selector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	selector.color = Color("100c21fa")
+	selector.hide()
+	var panel = VBoxContainer.new()
+	selector.add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -550
+	panel.offset_right = 550
+	panel.offset_top = -304
+	panel.offset_bottom = 304
+	panel.add_theme_constant_override("separation",16)
+	panel.add_child(menu_title)
+	menu_title.add_theme_font_size_override("font_size",32)
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var grid = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",16)
+	grid.add_theme_constant_override("v_separation",16)
+	panel.add_child(grid)
+	for i in RECORD_KEYS.size():
+		var card = Button.new()
+		grid.add_child(card)
+		card.custom_minimum_size = Vector2(542,204)
+		card.add_theme_font_size_override("font_size",24)
+		card.add_theme_color_override("font_disabled_color",Color("b6b0cc"))
+		card.pressed.connect(choose_trial.bind(i))
+		cards.append(card)
+	panel.add_child(dismiss)
+	dismiss.custom_minimum_size.y = 96
+	dismiss.add_theme_font_size_override("font_size",25)
+	dismiss.text = "BACK"
+	dismiss.pressed.connect(selector.hide)
+
+func open_selector():
+	if running or cursor>=0 or overlay.visible or rebuild.visible: return
+	menu_title.text = "ASCENSION TRIALS    /    %d finishes" % finishes
+	for i in cards.size():
+		var key = RECORD_KEYS[i]
+		var card = cards[i]
+		var pb = best_ms(key)
+		var left = UNLOCK_AT[i]-finishes
+		card.disabled = left>0
+		var state = "SELECTED" if i==selected_trial() else "SELECT"
+		if left>0: state = "LOCKED"
+		var detail = "No ranked time" if pb<0 else "Best %.3f s" % (pb/1000.)
+		if left>0:
+			detail = "Finish 1 more race" if left==1 else "Finish %d more races" % left
+		elif has_gold(key):
+			detail += "    •    Ribbon earned"
+		elif pb>=0:
+			detail += "    •    %.3f s to gold" % ((pb-GOLD_MS[key])/1000.)
+		card.text = "%02d    %s    /    %s\n%s\nGold %.3f s\n%s" % [i+1,TRIAL_NAMES[i],state,CONDITIONS[i],GOLD_MS[key]/1000.,detail]
+		card.modulate = Color("ffdc88") if has_gold(key) else (Color("c9afff") if i==selected_trial() else Color.WHITE)
+	selector.show()
+
+func choose_trial(index):
+	if not selector.visible or running or cursor>=0: return
+	if index<0 or index>=cards.size() or finishes<UNLOCK_AT[index]: return
+	selector.hide()
+	if index==selected_trial(): return
+	storm = index!=0
+	sky = index==2
+	tide = index==3
 	splits.reset()
 	show_course()
 	title.text = "02    /    HEADWIND\n140–200 m   •   Overdrive cuts through wind" if storm else "01    /    ASCENSION\nYou are red"
@@ -500,6 +560,12 @@ func switch_course():
 		if finishes<TIDE_UNLOCK: title.text += "\nUndertow unlocks at 40 finishes"
 	elif storm and finishes < SKY_UNLOCK:
 		title.text += "\nSkybreak unlocks at 30 finishes"
+
+# Exercise the same selection path for sequential simulation tests.
+func switch_course():
+	open_selector()
+	var next = (selected_trial()+1)%cards.size()
+	choose_trial(0 if cards[next].disabled else next)
 
 func wind_at(d):
 	return storm and d>=wind_start() and d<wind_start()+60
@@ -622,9 +688,19 @@ func _ready():
 	setup_transport(hud)
 	setup_clips(hud)
 	setup_profile(hud)
+	setup_selector(hud)
 	render_race()
 	if test:
 		assert(not course_map.visible)
+		open_selector()
+		assert(selector.visible and not cards[0].disabled and cards[1].disabled)
+		choose_trial(3)
+		press()
+		open_profile()
+		assert(selector.visible and not running and not overlay.visible)
+		dismiss.pressed.emit()
+		assert(not selector.visible and selected_trial()==0)
+		print("PASS: first launch course lock, modal input isolation and cancel")
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
@@ -1147,7 +1223,7 @@ func display_clip(index):
 	hold_tick = slow
 
 func toggle_replay(memory = false):
-	if overlay.visible or rebuild.visible: return
+	if selector.visible or overlay.visible or rebuild.visible: return
 	if running: return
 	if cursor < 0:
 		playing = memory_frames if memory else frames
@@ -1202,7 +1278,7 @@ func toggle_replay(memory = false):
 
 
 func press():
-	if overlay.visible or rebuild.visible: return
+	if selector.visible or overlay.visible or rebuild.visible: return
 	if cursor >= 0: return
 	if running:
 		if not used and reveal<=0 and dist[0]<400:
