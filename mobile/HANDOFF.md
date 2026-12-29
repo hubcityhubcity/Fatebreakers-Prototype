@@ -97,3 +97,9 @@ Clean Loop restarts the replay at selected speed and hides controls, map and rac
 Fatebreakers-0.16-debug.apk SHA256 1c89764c1c296f9f33f35418c6da605debfb9c00fcdae61f7f65a64eac4f8048. Separate trial16 after key reset. Restore FB1/FB2 before racing. Only FB2 includes records. Clips stay local.
 
 Gold targets 60/56/52 seconds from per-stage milliseconds. Each ranked best earns a cosmetic scarf ribbon at target or faster. Replay displays current outfit. 20 headless PASS groups, simulated touch at three widths, all gold runs, cold restart and fresh FB2 restore passed. Fixed Headwind hint overlap. Skybreak max ranks early 55.145 vs timed 49.817. APK v2/v3 signatures, alignment, archive, ARM64 and landscape launcher verified. Device rendering and performance still untested. Next test on device, tune targets and expand trial variety.
+
+## Android 0.17 | 2026-12-29
+
+Fatebreakers-0.17-debug.apk SHA256 13ed2faecdaf5ba89335662909375cf5a6ba7d4b60c31b22dba596e0164330a5. Separate trial17 after key reset. Restore FB1/FB2 before first race. Only FB2 includes records. Clips remain local.
+
+Live elapsed clock, gold countdown and cumulative best comparison at each 100 m. Surge and replay hide it. Record replacement now uses per-stage milliseconds matching FB2 and gold. 22 headless PASS groups, simulated replay touch at three widths, Skybreak layout/clock checks at 1280 and 1560, signature v2/v3, zip alignment, archive, scripts, ARM64 and landscape launcher passed. No phone rendering or performance check. Next expand course variety and device QA.
