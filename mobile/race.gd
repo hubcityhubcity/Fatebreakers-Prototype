@@ -344,7 +344,51 @@ var splits = preload("res://splits.gd").new()
 var race_time = 0.0
 var player_time = 0.0
 
+# Use the same per-stage precision as FB2, including at a medal boundary.
+const GOLD_MS = {"0":60000,"140":56000,"310":52000}
+var mastery = Label.new()
+var ribbons = []
+
+func setup_mastery(hud):
+	hud.add_child(mastery)
+	mastery.position = Vector2(48,174)
+	mastery.add_theme_constant_override("outline_size",6)
+	mastery.add_theme_font_size_override("font_size",22)
+	mastery.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var player = fighters[0]
+	for index in 3:
+		var side = [0,-1,1][index]
+		var ribbon = player.part(player.scarf,Vector3(side*.25,.025,.65),Vector3(.15,.055,1.4 if side==0 else 1.12),Color(["ffce50","bf89ff","67f6ff"][index]))
+		ribbon.rotation.y = side*.36
+		ribbons.append(ribbon)
+
+func best_ms(key):
+	if not splits.best.has(key): return -1
+	var ms = 0
+	for segment in splits.best[key]:
+		ms += clampi(roundi(segment*1000),1,119999)
+	return ms
+
+func has_gold(key):
+	var ms = best_ms(key)
+	return ms>=0 and ms<=GOLD_MS[key]
+
+func refresh_mastery():
+	var count = 0
+	for i in RECORD_KEYS.size():
+		ribbons[i].visible = has_gold(RECORD_KEYS[i])
+		if ribbons[i].visible: count += 1
+	var key = str(wind_start())
+	var pb = best_ms(key)
+	var record = "No ranked time" if pb<0 else "Best %.3f s" % (pb/1000.)
+	var target = "GOLD EARNED" if has_gold(key) else "Gold at %.3f s" % (GOLD_MS[key]/1000.)
+	mastery.text = "%s    /    %s    /    %d of 3 ribbons" % [record,target,count]
+	mastery.text += "\n" + ("All trial ribbons earned" if count==3 else "Beat or match gold without a Surge to earn a scarf ribbon.")
+	mastery.modulate = Color("ffdb78" if has_gold(key) else "e0dbff")
+	mastery.show()
+
 func setup_course(hud):
+	setup_mastery(hud)
 	add_child(gates)
 	for d in range(140,201,10):
 		for side in [-1,1]:
@@ -368,6 +412,7 @@ func setup_course(hud):
 	show_course()
 
 func show_course():
+	refresh_mastery()
 	edit_stats.disabled = finishes<1
 	edit_stats.show()
 	transfer.show()
@@ -484,7 +529,7 @@ func _ready():
 	setup_course(hud)
 	hud.add_child(title)
 	title.add_theme_constant_override("outline_size",7)
-	title.position = Vector2(48,38)
+	title.position = Vector2(48,23)
 	title.add_theme_font_size_override("font_size",32)
 	title.text = "FATEBREAKERS    /    ASCENSION TRIAL   01\nYou are red"
 	hud.add_child(action)
@@ -542,6 +587,7 @@ func _ready():
 			advance(.016)
 		assert(results.size()==6 and surge and awakened and not used)
 		assert(points() == 1 and training.visible)
+		assert(mastery.visible and ribbons.all(func(r): return not r.visible))
 		assert(splits.visible and splits.best.is_empty() and is_equal_approx(splits.total(splits.times),player_time))
 		var original = results.duplicate()
 		var seen = false
@@ -584,6 +630,7 @@ func _ready():
 		toggle_speed()
 		clean_button.pressed.emit()
 		assert(clean_view.visible and not frozen and slow and cursor==1)
+		assert(not mastery.visible)
 		assert(not transport.visible and not replay.visible and not playhead.visible)
 		var saw_reveal = false
 		for tick in playing.size()*2:
@@ -709,6 +756,24 @@ func _ready():
 			var timed_sky = time_trial(310)
 			print("Skybreak rank ",level," early ",early_sky," timed ",timed_sky)
 			assert(early_sky[0]>1 and timed_sky[0]==1)
+			assert(early_sky[1]>52 and has_gold("310")== (level==10))
+			assert(ribbons[2].visible==has_gold("310"))
+		assert(mastery.visible)
+		var actual = splits.best.duplicate(true)
+		splits.best.clear()
+		for key in RECORD_KEYS:
+			var seconds = GOLD_MS[key]/4000.
+			splits.best[key] = [seconds,seconds,seconds,seconds+.001]
+			assert(not has_gold(key))
+			splits.best[key][3] = seconds
+			assert(has_gold(key))
+		refresh_mastery()
+		assert(ribbons.all(func(r): return r.visible))
+		splits.best = unpack_records(pack_records())
+		assert(RECORD_KEYS.all(func(key): return has_gold(key)))
+		splits.best = actual
+		refresh_mastery()
+		print("PASS: timed Skybreak gold, millisecond boundaries, three ribbons and FB2")
 		switch_course()
 		frames = load_clip("finish")
 		toggle_replay()
@@ -981,6 +1046,7 @@ func toggle_replay(memory = false):
 				playing.append([[300.,314.,310.,305.,297.,293.],2.5-float(tick)/ticks,"PREVIEW",0])
 		if playing.is_empty(): return
 		course.hide()
+		mastery.hide()
 		edit_stats.hide()
 		transfer.hide()
 		playback_wind = playing[0][3] if playing[0].size()==4 else 0
@@ -1033,6 +1099,7 @@ func press():
 			action.disabled = true
 		return
 	course.hide()
+	mastery.hide()
 	edit_stats.hide()
 	transfer.hide()
 	splits.reset()
