@@ -91,3 +91,9 @@ Replay controls for pause, ±2 seconds, half speed, jump to first awakening fram
 Fatebreakers-0.15-debug.apk SHA256 43bd9af1a2f4484b01104f3faab337423b76eeb92bf50893c79cd7227fa8d93a. Separate trial15 after debug key reset. Reuse key if available. FB1/FB2 before first race. Clips stay local.
 
 Clean Loop restarts the replay at selected speed and hides controls, map and race text. Tap anywhere to pause and return. Requires phone screen recorder for video. 19 headless PASS groups plus godot --headless --script replay_touch_test.gd at 1280, 1560 and 1600 wide. APK signatures, alignment, archive, ARM64, launcher and landscape verified. Rendering, recording and performance on device untested. Next prioritize earned progression and device QA.
+
+## Android 0.16 | 2026-12-28
+
+Fatebreakers-0.16-debug.apk SHA256 1c89764c1c296f9f33f35418c6da605debfb9c00fcdae61f7f65a64eac4f8048. Separate trial16 after key reset. Restore FB1/FB2 before racing. Only FB2 includes records. Clips stay local.
+
+Gold targets 60/56/52 seconds from per-stage milliseconds. Each ranked best earns a cosmetic scarf ribbon at target or faster. Replay displays current outfit. 20 headless PASS groups, simulated touch at three widths, all gold runs, cold restart and fresh FB2 restore passed. Fixed Headwind hint overlap. Skybreak max ranks early 55.145 vs timed 49.817. APK v2/v3 signatures, alignment, archive, ARM64 and landscape launcher verified. Device rendering and performance still untested. Next test on device, tune targets and expand trial variety.
