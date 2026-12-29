@@ -160,3 +160,12 @@ Articulated underdog prototype with tapered face, coils, fade, layered hood, cro
 Next bounded pass is water contact, wake and strokes. Then climbing holds and foot placement, flight posture and banking, terrain, camera and charge. Preserve Graphics Test and profile compatibility. Keep future character creation cosmetic with diverse Black facial structures, coils, locs, braids, fades and afros. Keep identity recognizable through growth, permanent visible scars and evolving rebirth mark, earned signature clothing and a single fixed power-linked aura. Power changes traversal, baseline traversal eventually available to all eligible entrants.
 
 Future ten-second start has three normal timing locks and recoverable misses. Keep exceptional legendary eligibility and fourth lock completely undisclosed in player UI. Solo rebirth increases grind and mastery demands, carries real stat benefits, removes gear on success and silently returns limited gear to the world without fixed location or public timer. Failure consequences and rarity quantities undecided.
+
+## Android 0.26 | 2026-12-29
+
+[Fatebreakers-0.26-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-e7d7ca4f0910819194c2d0cfdebfe478_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-e7d7ca4f0910819194c2d0cfdebfe478_ff42dff4b4d081919d9fd54f2d291234
+SHA256 ce5a9bbba8de5171623973cf03683e5f4f1aa38ce7ae440dca8f3a588ea15f51
+27727565 bytes. Separate trial26 after debug key reset. Keep original installed. Transfer FB1/2/3 before racing. Graphics Test safe before transfer.
+
+All lanes use distance-driven crawl, roll, kick, hand contact spray and pooled wake. No race logic, profile or benchmark changes. 27 regression checks including bilateral contact, foam visibility and deterministic seek, 15 touch and five recovery checks passed. Headless test checks CPU foam centers because dummy renderer returns identity for instance transforms. Median six-racer swim pose CPU time across five 600-step runs after warmup was 60.2 us in 0.25 and 244.6 us in 0.26 on this build host. No GPU timing. Godot 4.8 stable, SDK 36, v2/v3 signatures, alignment, ZIP integrity, launcher, ARM64, landscape and assets verified. Compare cold and immediate repeat on Galaxy with 0.24 evidence above. Water contact appearance and device FPS still unverified. Next bounded pass is climbing holds and foot placement.
