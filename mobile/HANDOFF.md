@@ -127,3 +127,9 @@ UI tap_action adds 3-second start lights before physics. Direct press remains im
 Fatebreakers-0.21-debug.apk SHA256 7fa01825bbfcf9bb45e605dddcb93a46b039c87eff9f3c74c15847b6eedff594. Separate trial21 after key reset. Restore FB1/FB2/FB3 before racing. Clips local.
 
 Manual pause plus focus loss, OS pause and Back while racing or replaying. Explicit resume only. In memory only, no process death recovery. 25 headless PASS groups, 12 touch groups at three widths. Extra 300-tick interruption produced identical 62.4025 s finish, clean replay interruption froze cursor. APK signatures v2/v3, alignment, archive, assets, ARM64 and landscape launcher passed. Physical interruption and rendering untested. Next prioritize on-device QA and interrupted trial recovery.
+
+## Android 0.22 | 2026-12-29
+
+Fatebreakers-0.22-debug.apk SHA256 eb76320bb2c15745f73286428b22097ec2415447510d61e9a220a59cfc54d50b. Separate trial22 after key reset. Import FB1/FB2/FB3 before racing. Clips and paused trials local.
+
+On pause save profile-bound tick and activation data. Cold start rebuilds offline simulation and replay, waiting for explicit resume. No recovery without a successful pause save. Reset reveal timer on new trials. 25 regression and 12 simulated touch groups passed. In mobile run export XDG_DATA_HOME=$(mktemp -d) FB_RECOVERY_TEST=isolated then for m in start reveal boost finish done; do timeout 10 godot --headless --script recovery_test.gd -- "$m" || break; done. Countdown, awakening and Overdrive matched across processes, 62.875833 s finish, clips and single rewards verified. Stale and damaged checkpoints ignored. APK v2/v3, alignment, archive, ARM64 and landscape launcher verified. Physical testing and recovery latency still open. Next prioritize device QA and progression.
