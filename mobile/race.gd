@@ -349,7 +349,57 @@ const GOLD_MS = {"0":60000,"140":56000,"310":52000}
 var mastery = Label.new()
 var ribbons = []
 
+var clock_label = Label.new()
+var pace_label = Label.new()
+var last_checkpoint = -1
+var last_tenth = -1
+
+func setup_pace(hud):
+	for label in [clock_label,pace_label]:
+		hud.add_child(label)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_constant_override("outline_size",7)
+		label.add_theme_font_size_override("font_size",26)
+		label.hide()
+	clock_label.position = Vector2(48,131)
+	pace_label.position = Vector2(48,173)
+
+func checkpoint_text(current, prior):
+	var count = current.size()
+	if count==0:
+		return "First checkpoint at 100 m" if prior.is_empty() else "Best run    /    100 m in %.3f s" % (splits.elapsed_ms(prior,1)/1000.)
+	var elapsed = splits.elapsed_ms(current,count)
+	var prefix = "%d m    /    %.3f s" % [count*100,elapsed/1000.]
+	if prior.is_empty(): return prefix
+	var gap = elapsed-splits.elapsed_ms(prior,count)
+	if gap==0: return prefix+"    /    Even with best"
+	pace_label.modulate = Color("61e8c1" if gap<0 else "ffaf81")
+	return prefix+"    /    %.3f s %s best" % [absi(gap)/1000.,"ahead of" if gap<0 else "behind"]
+
+func update_pace():
+	var active = running and reveal<=0 and not surge
+	clock_label.visible = active
+	pace_label.visible = active
+	if not active: return
+	var count = splits.times.size()
+	var elapsed = player_time if count==4 else race_time
+	var tenth = floori(elapsed*10)
+	if last_tenth==tenth and last_checkpoint==count: return
+	var key = str(wind_start())
+	last_tenth = tenth
+	if count==4:
+		clock_label.text = "FINISHED    /    "+("GOLD" if splits.elapsed_ms(splits.times,4)<=GOLD_MS[key] else "Awaiting field")
+	else:
+		var remaining = GOLD_MS[key]/1000. - elapsed
+		var goal = "Gold time passed" if remaining<0 else "%.1f s left for gold" % remaining
+		clock_label.text = "%.1f s    /    %s" % [elapsed,goal]
+	if last_checkpoint!=count:
+		last_checkpoint = count
+		pace_label.modulate = Color.WHITE
+		pace_label.text = checkpoint_text(splits.times,splits.best.get(key,[]))
+
 func setup_mastery(hud):
+	setup_pace(hud)
 	hud.add_child(mastery)
 	mastery.position = Vector2(48,174)
 	mastery.add_theme_constant_override("outline_size",6)
@@ -364,10 +414,7 @@ func setup_mastery(hud):
 
 func best_ms(key):
 	if not splits.best.has(key): return -1
-	var ms = 0
-	for segment in splits.best[key]:
-		ms += clampi(roundi(segment*1000),1,119999)
-	return ms
+	return splits.elapsed_ms(splits.best[key],4)
 
 func has_gold(key):
 	var ms = best_ms(key)
@@ -697,6 +744,7 @@ func _ready():
 		reveal = 1.0
 		var frozen = dist.duplicate()
 		advance(.5)
+		assert(not pace_label.visible and not clock_label.visible)
 		assert(dist == frozen and is_equal_approx(boost,4.5))
 		print("PASS: repeated press cannot extend boost, cinematic freezes race and boost")
 		train(2)
@@ -739,6 +787,13 @@ func _ready():
 		assert(is_equal_approx(splits.total(splits.best["140"]),timed[1]))
 		assert(splits.activation>=140 and splits.activation<141)
 		assert(early[0]>1 and timed[0]==1 and timed[1]<early[1])
+		assert(not pace_label.visible and not clock_label.visible)
+		var reference = [15.,15.,16.,16.]
+		assert(checkpoint_text([14.,15.5],reference).ends_with("0.500 s ahead of best"))
+		assert(checkpoint_text([16.,14.5],reference).ends_with("0.500 s behind best"))
+		assert(checkpoint_text([14.,16.],reference).ends_with("Even with best"))
+		assert(checkpoint_text([14.],[])=="100 m    /    14.000 s")
+		print("PASS: cumulative checkpoint gaps, first attempt and finish cleanup")
 		print("PASS: early vs timed [place,seconds] ",early," ",timed)
 		switch_course()
 		assert(not storm and not gates.visible)
@@ -783,6 +838,15 @@ func _ready():
 		assert(not gates.visible and not storm)
 		splits.reload()
 		assert(splits.best.size()==3 and not splits.visible)
+		var previous_record = splits.best["0"]
+		splits.best["0"] = [15.0004,15.0004,15.0004,15.0004]
+		splits.times = [15.0006,15.,15.,15.]
+		assert(splits.total(splits.times)<splits.total(splits.best["0"]))
+		splits.finish(0,false)
+		assert(has_gold("0") and best_ms("0")==60000)
+		splits.best["0"] = previous_record
+		splits.reset()
+		print("PASS: rounded record cannot replace a faster gold time")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(splits.path))
 		print("PASS: interpolated checkpoints, surge exclusion, activation and three saved records")
 		print("PASS: Skybreak threshold, wind bounds, timing and saved gate replay")
@@ -1115,6 +1179,9 @@ func press():
 	used = false
 	boost = 0.
 	surge = false
+	last_checkpoint = -1
+	last_tenth = -1
+	update_pace()
 	action.text = "CRIMSON OVERDRIVE"
 
 func step(dt):
@@ -1220,6 +1287,7 @@ func advance(dt):
 		return
 	if running:
 		step(dt)
+		update_pace()
 		if dist[0] >= 275:
 			frames.append([dist.duplicate(),reveal,title.text,wind_start()])
 		if not running:
