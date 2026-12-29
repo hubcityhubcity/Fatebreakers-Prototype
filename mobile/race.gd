@@ -655,7 +655,7 @@ func _ready():
 	for i in 6:
 		var f = preload("res://fighter.gd").new()
 		add_child(f)
-		f.build(COLORS[i])
+		f.build(COLORS[i],i)
 		fighters.append(f)
 		if i==0: f.build_mantle()
 	var hud = CanvasLayer.new()
