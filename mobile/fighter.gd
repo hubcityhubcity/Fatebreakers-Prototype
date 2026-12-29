@@ -246,8 +246,8 @@ func pose(d: float, reveal: float):
 	var support := smoothstep(100.,102.,d)*(1.-smoothstep(198.,200.,d))
 	var distance := (d-100.)*sqrt(1.+SLOPE*SLOPE)
 	var prone = smoothstep(198.,202.,d)*moving
-	var flying = smoothstep(298.,302.,d)*moving
-	var swimming = prone-flying
+	var flying = smoothstep(298.,302.,d)*(1.-smoothstep(391.,400.,d))
+	var swimming = prone*(1.-smoothstep(298.,302.,d))
 	var burst = sin(PI*clampf(reveal/2.5,0.,1.))
 	var surface := position
 	# Hold entry/exit angles steady during the crossfade to avoid wrap flips.
@@ -256,11 +256,20 @@ func pose(d: float, reveal: float):
 	var phase = d*1.85
 	var swing = sin(phase)*moving
 	var glide = flying*(1.-burst)
-	var tilt = -1.54*swimming*(1.-burst)-1.17*glide
+	# Derive pose from course distance so pauses and reverse seeks reproduce it.
+	var launch := 1.-smoothstep(301.,310.,d)
+	var settle := smoothstep(387.,397.,d)
+	var arc := (d-300.)*.285+lane_phase
+	var cruise: float = glide*(1.-launch)*(1.-settle)
+	var bank: float = -.37*sin(arc)*cruise
+	var pitch := -PI*.5+atan(.35)+.28*launch+.22*settle+.037*cos(arc*2.)
+	var tilt: float = -1.54*wet+pitch*glide
+	position.x += .34*sin(arc)*cruise
+	rotation.y = -.097*cos(arc)*cruise
 	rotation.x = tilt
 	torso.rotation.x = (-.19-.28*climb)*moving*(1.-prone)
-	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet
-	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.42+.12*sin(d*.35)) + .2*burst
+	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet+bank
+	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*sin(arc*2.)+.24*launch) + .2*burst
 	if support>0.:
 		var slope := atan(SLOPE)
 		rotation.x = lerpf(tilt,slope,support)
@@ -285,10 +294,26 @@ func pose(d: float, reveal: float):
 		joints[0].rotation.x = lerpf(joints[0].rotation.x,.236*sin(kick),wet)
 		joints[1].rotation.x = lerpf(joints[1].rotation.x,-.38*maxf(0.,cos(kick)),wet)
 		arm = lerpf(arm,wrapf(stroke,-PI,PI),wet)
-		joints[2].rotation.x = lerp_angle(arm,2.87,glide)
-		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+.28*glide+1.24*burst)
+		# Fold out of the last stroke, extend into the turn and tuck on landing.
+		var lead: float = side*bank
+		var reach: float = 2.97-.37*settle+.12*lead
+		var airborne: float = smoothstep(298.,302.,d)
+		var exit_angle: float = wrapf(PI*(1-i)-crawl,-PI,PI)
+		var extension := exit_angle+wrapf(reach-exit_angle,-PI,PI)
+		if d>=298. and d<302.:
+			arm = lerpf(exit_angle,extension,airborne)*(1.-burst)
+		elif d>=302.:
+			arm = lerpf(0.,reach,glide)
+		joints[2].rotation.x = arm
+		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+(.32+.23*launch+.48*settle+lead*.38)*glide+1.24*burst)
 		joints[3].rotation.x = moving*(1.32-.5*climb)*(1.-prone)+wet*(.79*pull+1.23*recovery)
 		joints[4].rotation.x = 0.
+		if flying>0.:
+			var tuck: float = settle*4.*glide*(1.-glide)
+			joints[0].rotation.x = lerpf(joints[0].rotation.x,.045+side*.055+.12*lead,glide)+.52*tuck
+			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck
+			joints[3].rotation.x += glide*(.16+.32*settle-.16*lead)
+			joints[4].rotation.x = -.52*glide
 		if support>0.: climb_limb(joints,distance,i,support)
 	water_pose(d,surface)
 
