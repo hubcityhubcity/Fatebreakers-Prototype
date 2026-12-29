@@ -169,3 +169,12 @@ SHA256 ce5a9bbba8de5171623973cf03683e5f4f1aa38ce7ae440dca8f3a588ea15f51
 27727565 bytes. Separate trial26 after debug key reset. Keep original installed. Transfer FB1/2/3 before racing. Graphics Test safe before transfer.
 
 All lanes use distance-driven crawl, roll, kick, hand contact spray and pooled wake. No race logic, profile or benchmark changes. 27 regression checks including bilateral contact, foam visibility and deterministic seek, 15 touch and five recovery checks passed. Headless test checks CPU foam centers because dummy renderer returns identity for instance transforms. Median six-racer swim pose CPU time across five 600-step runs after warmup was 60.2 us in 0.25 and 244.6 us in 0.26 on this build host. No GPU timing. Godot 4.8 stable, SDK 36, v2/v3 signatures, alignment, ZIP integrity, launcher, ARM64, landscape and assets verified. Compare cold and immediate repeat on Galaxy with 0.24 evidence above. Water contact appearance and device FPS still unverified. Next bounded pass is climbing holds and foot placement.
+
+## Android 0.27 | 2026-12-29
+
+[Fatebreakers-0.27-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-1d84ee2f25cc81918e21931f8d2b7bdc_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-1d84ee2f25cc81918e21931f8d2b7bdc_ff42dff4b4d081919d9fd54f2d291234
+SHA256 1d6b53b953cc6e7d732352bc90793a088546eeee566a9b251210ba33735cbc47
+27731661 bytes. Separate trial27 with fresh debug signing key. Keep previous install and transfer FB1/2/3 before racing. Graphics Test safe before import.
+
+Climbing prototype with instanced rungs, coordinated opposite limbs, two-link joint solutions, articulated ankles and slope blending. Corrected reversed foot phase. 28 regression checks including 216 world-space contact samples against rung transforms within .001 units, ankle reset and seek, 15 touch and five recovery checks passed. Six-racer climb pose CPU median across five warm 600-step runs on this host rose from 53.0 us in 0.26 to 114.7 us in 0.27. No rendered frame or new phone measurements. Compare first and immediate repeat Graphics Test on Galaxy against 0.24 above. Godot 4.8 stable, SDK 36. APK v2/v3 signatures, alignment, ZIP, launcher, ARM64, landscape and compiled assets verified. Race rules and profiles unchanged. Next bounded pass is flight posture, banking and transitions.
