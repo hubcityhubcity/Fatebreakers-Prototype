@@ -4,31 +4,23 @@ extends Node3D
 var limbs = []
 var torso = Node3D.new()
 var scarf = Node3D.new()
-var visor
+var clasp
 var tint: Color
 const INK = Color("17182f")
 const PLATE = Color("353751")
 
-func part(parent, pos, size, color, roundness = 0.0):
-	var m = MeshInstance3D.new()
-	if roundness > 0:
-		var mesh = CylinderMesh.new()
-		mesh.radial_segments = 8
-		mesh.rings = 0
-		mesh.top_radius = .5
-		mesh.bottom_radius = roundness * .5
-		mesh.height = 1
-		m.mesh = mesh
-	else:
-		m.mesh = BoxMesh.new()
-	var material = StandardMaterial3D.new()
+# Independently animated clasp and earned ribbons.
+func part(parent, pos, size, color):
+	var node := MeshInstance3D.new()
+	node.mesh = BoxMesh.new()
+	node.position = pos
+	node.scale = size
+	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color
-	m.material_override = material
-	parent.add_child(m)
-	m.position = pos
-	m.scale = size
-	return m
+	node.material_override = material
+	parent.add_child(node)
+	return node
 
 func pivot(parent, offset):
 	var joint = Node3D.new()
@@ -36,29 +28,123 @@ func pivot(parent, offset):
 	joint.position = offset
 	return joint
 
-func build(color):
+# Each joint gets one static colored surface. Dimensions are full widths.
+var points := PackedVector3Array()
+var shades := PackedColorArray()
+var indices := PackedInt32Array()
+var fabric := StandardMaterial3D.new()
+
+func shape(center: Vector3, size: Vector3, dye: Color, taper := 1., angle := 0., sides := 8):
+	var start := points.size()
+	var basis := Basis(Vector3.BACK,angle)
+	for ring in 2:
+		var radius := .5 * (taper if ring == 0 else 1.)
+		for i in sides:
+			var a := TAU*i/sides
+			var offset := Vector3(radius*sin(a),ring-.5,radius*cos(a))
+			points.append(center + basis*(offset*size))
+			shades.append(dye.darkened(.10*(1.-cos(a*2.))+.12*(1-ring)))
+	for i in sides:
+		var j := start+i
+		var k := start+(i+1)%sides
+		indices.append_array([j,j+sides,k,k,j+sides,k+sides])
+		if i>0 and i<sides-1:
+			indices.append_array([start,j,k,start+sides,k+sides,j+sides])
+
+func finish_joint(parent):
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_COLOR] = shades
+	var surface := ArrayMesh.new()
+	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var instance := MeshInstance3D.new()
+	instance.mesh = surface
+	instance.material_override = fabric
+	parent.add_child(instance)
+	points = PackedVector3Array()
+	shades = PackedColorArray()
+	indices = PackedInt32Array()
+
+# Appearance only. No profile, progression or timing inputs.
+func portrait(style: int, skin: Color):
+	var hair := Color("201723")
+	var width := [.374,.39,.35,.38,.36,.4][style] as float
+	shape(Vector3(0,.66,0),Vector3(.20,.19,.2),skin)
+	shape(Vector3(0,.815,-.02),Vector3(width,.32,.35),skin,.76,0.,12)
+	shape(Vector3(0,.79,-.185),Vector3(.079,.066,.06),skin.lightened(.10),1.35)
+	shape(Vector3(0,.727,-.181),Vector3(.108,.022,.021),Color("642e37"))
+	for s in [-1,1]:
+		shape(Vector3(s*width*.445,.812,0),Vector3(.065,.10,.072),skin)
+		shape(Vector3(s*.078,.838,-.179),Vector3(.096,.038,.027),Color("fff0da"),.91,s*.09)
+		shape(Vector3(s*.071,.84,-.193),Vector3(.039,.04,.016),hair)
+		shape(Vector3(s*.08,.875,-.179),Vector3(.119,.024,.036),hair,1.,s*.19)
+	# Faded temples, high crown and staggered clumps of coils.
+	shape(Vector3(0,.94,.012),Vector3(width+.024,.113,.39),hair.lightened(.09),.92)
+	shape(Vector3(0,.852,.126),Vector3(width*.84,.161,.178),hair.lightened(.073),.73)
+	shape(Vector3(0,.778,.125),Vector3(width*.64,.06,.152),skin.darkened(.32),.84)
+	var height := .11+.038*(style%3)
+	shape(Vector3(0,.98+height*.32,0),Vector3(width+.04,height,.415),hair,1.03)
+	for i in 12:
+		var a := TAU*i/12.
+		var p := Vector3(.18*sin(a),.98+height*.42+.022*sin(i*4.),.18*cos(a))
+		shape(p,Vector3(.115,height,.116),hair.lightened(.035*(i%3)),.74,-.26*sin(a),5)
+		shape(p+Vector3.UP*height*.63,Vector3(.06,height*.33,.067),hair.lightened(.06),1.86,0.,5)
+	shape(Vector3(0,1.+height*.8,0),Vector3(.255,.087,.26),hair,1.29)
+
+func build(color, style := 0):
 	tint = Color(color)
+	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][style])
+	var canvas := Color("efe3c8")
+	fabric.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fabric.vertex_color_use_as_albedo = true
+	fabric.vertex_color_is_srgb = true
+	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 	add_child(torso)
-	part(torso,Vector3(0,.29,0),Vector3(.57,.58,.36),tint,.62)
-	part(torso,Vector3.ZERO,Vector3(.43,.21,.31),INK,.94)
-	part(torso,Vector3(0,.42,.175),Vector3(.17,.17,.035),Color.WHITE).rotation.z = PI/4
-	part(torso,Vector3(0,.815,0),Vector3(.42,.42,.4),INK,.82)
-	visor = part(torso,Vector3(0,.83,-.17),Vector3(.35,.115,.085),tint.lightened(.5))
-	part(torso,Vector3(0,.99,0),Vector3(.44,.15,.42),PLATE,1.04)
-	part(torso,Vector3(0,.615,0),Vector3(.46,.13,.4),tint.lightened(.32),.95)
+	portrait(style,skin)
+	shape(Vector3.ZERO,Vector3(.43,.21,.31),INK,.94)
+	shape(Vector3(0,.28,0),Vector3(.56,.54,.36),tint,.7)
+	shape(Vector3(0,.065,0),Vector3(.44,.06,.32),tint.darkened(.42))
+	shape(Vector3(0,.325,-.163),Vector3(.025,.45,.038),canvas)
+	# Cross-body webbing and a folded hood over the back of the jacket.
+	for side in [-1,1]:
+		shape(Vector3(0,.327,side*.17),Vector3(.082,.61,.046),INK,1.,-.68)
+		shape(Vector3(side*.09,.49,-.185),Vector3(.014,.18,.018),canvas,1.,side*.1)
+	shape(Vector3(-.118,.211,.186),Vector3(.23,.154,.12),PLATE,1.,-.14)
+	shape(Vector3(-.118,.242,.244),Vector3(.191,.051,.018),canvas,1.,-.14)
+	shape(Vector3(0,.52,.154),Vector3(.47,.205,.255),tint.darkened(.3),.44)
+	shape(Vector3(0,.59,.052),Vector3(.50,.113,.414),tint.lightened(.17),.94)
+	finish_joint(torso)
+	clasp = part(torso,Vector3(.013,.341,-.207),Vector3(.079,.079,.022),canvas)
+	clasp.rotation.z = PI/4
 	add_child(scarf)
-	part(scarf, Vector3(0,0,.34),Vector3(.135,.045,.68),tint.lightened(.3))
+	shape(Vector3(0,0,.34),Vector3(.135,.045,.68),tint.lightened(.3))
+	shape(Vector3(0,0,.573),Vector3(.103,.048,.054),canvas)
+	finish_joint(scarf)
 	for side in [-1,1]:
 		var hip = pivot(self,Vector3(side*.12,0,0))
 		var knee = pivot(hip,Vector3(0,-.43,0))
 		var shoulder = pivot(torso,Vector3(side*.325,.51,0))
 		var elbow = pivot(shoulder,Vector3(0,-.325,0))
-		part(hip,Vector3(0,-.21,0),Vector3(.215,.47,.23),PLATE,.78)
-		part(knee,Vector3(0,-.2,0),Vector3(.165,.46,.17),INK,.72)
-		part(knee,Vector3(0,-.43,-.06),Vector3(.17,.14,.32),tint)
-		part(shoulder,Vector3(0,-.14,0),Vector3(.19,.39,.19),tint,.72)
-		part(elbow,Vector3(0,-.16,0),Vector3(.155,.36,.16),INK,.85)
-		part(elbow,Vector3(0,-.35,0),Vector3(.14,.15,.145),tint.lightened(.12),.94)
+		shape(Vector3(0,-.21,0),Vector3(.229,.47,.25),PLATE,.78)
+		shape(Vector3(side*.097,-.236,0),Vector3(.074,.166,.178),INK)
+		shape(Vector3(side*.109,-.18,0),Vector3(.068,.035,.17),PLATE)
+		finish_joint(hip)
+		shape(Vector3(0,-.2,0),Vector3(.175,.46,.186),INK,.72)
+		shape(Vector3(0,-.347,0),Vector3(.17,.13,.18),tint)
+		shape(Vector3(0,-.413,-.06),Vector3(.192,.112,.34),PLATE,1.06)
+		shape(Vector3(0,-.479,-.06),Vector3(.201,.042,.354),canvas)
+		finish_joint(knee)
+		shape(Vector3(0,-.109,0),Vector3(.208,.357,.224),tint,.84)
+		shape(Vector3(0,-.254,0),Vector3(.201,.052,.216),canvas)
+		shape(Vector3(0,-.308,0),Vector3(.177,.072,.181),skin)
+		finish_joint(shoulder)
+		shape(Vector3(0,-.144,0),Vector3(.155,.336,.16),skin,.72)
+		shape(Vector3(0,-.245,0),Vector3(.143,.103,.145),INK)
+		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint)
+		shape(Vector3(0,-.35,0),Vector3(.14,.15,.145),skin,.94)
+		finish_joint(elbow)
 		limbs.append([hip,knee,shoulder,elbow])
 
 func pose(d: float, reveal: float):
@@ -78,7 +164,7 @@ func pose(d: float, reveal: float):
 	position.y += .93 + (.085*absf(swing))*(1.-prone) - .48*swimming + flying*(.42+.12*sin(d*.35)) + .2*burst
 	scarf.position = torso.transform * Vector3(0,.61,.21)
 	scarf.rotation = Vector3(-tilt+.24+.19*sin(phase)*moving,.18*swing,0)
-	visor.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
+	clasp.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
 	for i in 2:
 		var side = i*2-1
 		var stride = swing*side
@@ -131,7 +217,7 @@ func pose_mantle(d,remaining,unlocked,powered):
 	var pulse = sin(d*.47)*.08*spread
 	var violet = Color("a36bff")
 	var gold = Color("ffce55")
-	visor.material_override.albedo_color = gold if powered else Color("ebd7ff")
+	clasp.material_override.albedo_color = gold if powered else Color("ebd7ff")
 	for i in 8:
 		var side = -1 if i<4 else 1
 		var row = i%4
