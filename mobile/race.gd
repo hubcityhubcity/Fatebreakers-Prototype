@@ -739,6 +739,40 @@ func _ready():
 				assert(camera.is_position_in_frustum(racer.global_position))
 		render_race(sample,0.)
 		print("PASS: six lanes inside camera frustum at all 401 course samples")
+		var previous = []
+		var bank_min = 0.
+		var bank_max = 0.
+		for tick in 1051:
+			var at = 295.+tick*.1
+			render_race([at,at,at,at,at,at],0.)
+			var current = []
+			for index in 6:
+				var flyer = fighters[index]
+				var center = ([2,0,1,3,4,5][index]-2.5)*2.5
+				assert(absf(flyer.position.x-center)<=.341)
+				if at>=310. and at<=387.:
+					assert(flyer.position.y-point(at).y>1.4)
+					assert(flyer.rotation.x< -1.18 and flyer.rotation.x> -1.28)
+					assert((flyer.position.x-center)*flyer.torso.rotation.y<=.00001)
+					bank_min = minf(bank_min,flyer.torso.rotation.y)
+					bank_max = maxf(bank_max,flyer.torso.rotation.y)
+				for limb in flyer.limbs:
+					current.append(limb[3].to_global(Vector3(0,-.35,0)))
+					current.append(limb[4].global_position)
+			for j in previous.size():
+				assert(current[j].distance_to(previous[j])<.4)
+			previous = current
+		assert(bank_min<-.35 and bank_max>.35)
+		assert(runner.rotation.is_zero_approx() and runner.torso.rotation.is_zero_approx())
+		assert(camera.position.z<point(400.).z)
+		render_race([342.,343.,344.,345.,346.,347.],0.)
+		var saved_view = camera.global_transform
+		var saved_wrist = runner.limbs[0][3].global_transform
+		render_race([300.,300.,300.,300.,300.,300.],1.25)
+		render_race([342.,343.,344.,345.,346.,347.],0.)
+		assert(camera.global_transform.is_equal_approx(saved_view))
+		assert(runner.limbs[0][3].global_transform.is_equal_approx(saved_wrist))
+		print("PASS: six-lane flight continuity, bank, touchdown and camera seek")
 		# Compare world-space contact against the transforms sent to the renderer.
 		for row in [5,6,67,68,133,134]:
 			var hand_side = row%2
@@ -1798,8 +1832,15 @@ func render_race(positions = dist, remaining = reveal, look = -1):
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
 	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
 	var p = point(positions[0])
-	camera.position = p+Vector3(0,8,13)
-	camera.look_at(point(positions[0]+4)+Vector3.UP*1.8)
+	# Wide three-quarter tracking into a lateral flight pass and front finish.
+	# Position is distance-driven so a replay seek needs no camera history.
+	var meter: float = positions[0]
+	var side_view := smoothstep(285.,316.,meter)
+	var finish_view := smoothstep(370.,399.,meter)
+	var azimuth := .91+.18*sin(meter*.042)+.68*side_view+.65*finish_view
+	var radius := 14.-1.5*side_view
+	camera.position = p+Vector3(sin(azimuth)*radius,9.8+1.8*finish_view,cos(azimuth)*radius)
+	camera.look_at(point(meter+1.6)+Vector3.UP*1.45)
 	camera.fov = 75.
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
