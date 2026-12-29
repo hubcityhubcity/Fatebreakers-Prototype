@@ -178,3 +178,25 @@ SHA256 1d6b53b953cc6e7d732352bc90793a088546eeee566a9b251210ba33735cbc47
 27731661 bytes. Separate trial27 with fresh debug signing key. Keep previous install and transfer FB1/2/3 before racing. Graphics Test safe before import.
 
 Climbing prototype with instanced rungs, coordinated opposite limbs, two-link joint solutions, articulated ankles and slope blending. Corrected reversed foot phase. 28 regression checks including 216 world-space contact samples against rung transforms within .001 units, ankle reset and seek, 15 touch and five recovery checks passed. Six-racer climb pose CPU median across five warm 600-step runs on this host rose from 53.0 us in 0.26 to 114.7 us in 0.27. No rendered frame or new phone measurements. Compare first and immediate repeat Graphics Test on Galaxy against 0.24 above. Godot 4.8 stable, SDK 36. APK v2/v3 signatures, alignment, ZIP, launcher, ARM64, landscape and compiled assets verified. Race rules and profiles unchanged. Next bounded pass is flight posture, banking and transitions.
+
+## Android 0.28 | 2026-12-29
+
+[Fatebreakers-0.28-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-769dc34f7284819192893684fc42206e_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-769dc34f7284819192893684fc42206e_ff42dff4b4d081919d9fd54f2d291234
+SHA256 b2bd8a56fdef263170d448d425e01e0f6b90470facba553becef133c96fe55e4
+27731661 bytes. Separate trial28 with fresh debug key. Keep previous install and transfer FB1/2/3 before racing. Graphics Test safe before import.
+
+William's Dec 29 Galaxy S21 FE screenshot evidence at 2340×1080. Columns are prototype process measurements only. GPU frame timing, final art performance and first-run cause remain unknown. Loading or shader stutter is a hypothesis.
+
+| Build | Run | Avg process FPS | Longest ms | Intervals >50 ms |
+|---|---|---:|---:|---:|
+| 0.24 | First | 58.4 | 492.8 | 1 |
+| 0.24 | Immediate repeat | 60.1 | 60.7 | 1 |
+| 0.27 | First | 59.1 | 304.3 | 1 |
+| 0.27 | Immediate repeat | 60.1 | 20.8 | 0 |
+
+0.28 adds pitched flight, bank into lateral curves, extended arms, trailing legs, launch and landing tuck, wide tracking into side flight and front finish. Distance drives pose and view. Rules, inputs, saves and benchmark sequence unchanged. Godot 4.8 stable, SDK 36. 29 regressions including 1051 six-lane flight samples, touchdown and camera seek, 15 touch and five recovery tests passed. APK v2/v3 signatures, 16 KB alignment check, archive, ARM64, launcher, landscape and assets passed. Two headless six-flyer pose benchmark medians (five warm 600-step batches each) were 137.5/134.1 and 75.1/87.2 us for 0.27/0.28 respectively. Host variability precludes a performance conclusion. Compare two Galaxy runs and check racer visibility, terrain occlusion and input readability.
+
+Next bounded milestone is richer terrain. Continue directed terrain and rivalry shots with readable timing, occasional rear only. Preserve cosmetic proportions and movement personality, subtle training physique, independent growth, dramatic power motion, exertion cues and readable environmental responses.
+
+Design record only. Numbered alternate Earth per server, forgotten resets, hidden survivors, mysterious power and trial origins. Reality-specific probabilistic, finite and one-of-one scarcity, quantities TBD. Superseding older failure note, failed rebirth keeps incarnation and gear with retry cooldown. Sacrifice only on success. Mentors require two rebirths and gain prestige only. First-rebirth graduates choose once from three bounded nonstacking nontransferable boosts with equivalent independent path and anti-farming limits.
