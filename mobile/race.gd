@@ -1,5 +1,6 @@
 extends Node3D
 
+const FighterRig = preload("res://fighter.gd")
 const STAGES = ["RUN","CLIMB","SWIM","FLY"]
 const COLORS = ["ff315d","4af4ee","ffaa55","cd8aff","72adff","f4f5ff"]
 const SPEED = [6.0,6.32,6.21,6.1,5.92,5.8]
@@ -598,12 +599,13 @@ func time_trial(trigger):
 var course_map = preload("res://course_map.gd").new()
 
 # One instanced draw per stage for repeating track marks.
+var rung_frames = []
 func stage_marks(track, stage, length):
 	var marks = MultiMesh.new()
 	marks.transform_format = MultiMesh.TRANSFORM_3D
 	marks.mesh = BoxMesh.new()
 	var transforms = []
-	var spacing = [10.,2.5,5.,9.][stage]
+	var spacing = [10.,FighterRig.RUNG,5.,9.][stage]
 	for i in int(length / spacing):
 		var at = length*.5 - (i+.5)*spacing
 		for lane in 6:
@@ -612,7 +614,7 @@ func stage_marks(track, stage, length):
 				0:
 					transforms.append(Transform3D(Basis.from_scale(Vector3(.11,.02,2.2)),Vector3(x,.12,at)))
 				1:
-					transforms.append(Transform3D(Basis.from_scale(Vector3(1.82,.06,.15)),Vector3(x,.13,at)))
+					transforms.append(Transform3D(Basis.from_scale(Vector3(1.13,.10,.31)),Vector3(x,FighterRig.TOP-.05,at)))
 				2:
 					for j in 3:
 						var offset = sin(i*2.7+lane+j)*.26
@@ -621,6 +623,8 @@ func stage_marks(track, stage, length):
 					for side in [-1,1]:
 						var arrow = Basis(Vector3.UP,-side*.8)*Basis.from_scale(Vector3(1.05,.03,.15))
 						transforms.append(Transform3D(arrow,Vector3(x+.36*side,.12,at)))
+	if test and stage==1:
+		for frame in transforms: rung_frames.append(track.global_transform*frame)
 	marks.instance_count = transforms.size()
 	for i in transforms.size(): marks.set_instance_transform(i,transforms[i])
 	var group = MultiMeshInstance3D.new()
@@ -632,7 +636,7 @@ func stage_marks(track, stage, length):
 	track.add_child(group)
 
 func point(d):
-	return Vector3(0,clampf(d-100,0,100)*0.7+maxf(0,d-300)*0.35,-d)
+	return Vector3(0,clampf(d-100,0,100)*FighterRig.SLOPE+maxf(0,d-300)*0.35,-d)
 
 func _ready():
 	awakened = not test and FileAccess.file_exists("user://limit.save")
@@ -735,6 +739,30 @@ func _ready():
 				assert(camera.is_position_in_frustum(racer.global_position))
 		render_race(sample,0.)
 		print("PASS: six lanes inside camera frustum at all 401 course samples")
+		# Compare world-space contact against the transforms sent to the renderer.
+		for row in [5,6,67,68,133,134]:
+			var hand_side = row%2
+			for offset in [-.35,0.,.35]:
+				var along = (row+.5)*FighterRig.RUNG-.50+offset
+				var at = 100.+along/sqrt(1.+FighterRig.SLOPE*FighterRig.SLOPE)
+				render_race([at,at,at,at,at,at],0.)
+				for index in 6:
+					var lane = [2,0,1,3,4,5][index]
+					var hand = fighters[index].limbs[hand_side][3].to_global(Vector3(0,-.35,0))
+					var foot = fighters[index].limbs[1-hand_side][4].to_global(Vector3(0,-.07,0))
+					var palm_target = rung_frames[row*6+lane] * Vector3(0,1.15,0)
+					var foot_target = rung_frames[(row-1)*6+lane] * Vector3(0,.5,0)
+					palm_target.x += (hand_side*2-1)*.325
+					foot_target.x -= (hand_side*2-1)*.12
+					assert(hand.distance_to(palm_target)<.001)
+					assert(foot.distance_to(foot_target)<.001)
+		var planted = runner.limbs[1][4].global_transform
+		render_race(sample,0.)
+		assert(runner.limbs[1][4].rotation.x==0.)
+		var again = 100.+(134.5*FighterRig.RUNG-.15)/sqrt(1.+FighterRig.SLOPE*FighterRig.SLOPE)
+		render_race([again,again,again,again,again,again],0.)
+		assert(planted.is_equal_approx(runner.limbs[1][4].global_transform))
+		print("PASS: 216 hand and foot contacts across six lanes, ankle reset and seek")
 		var highs = [-1.,-1.]
 		var lows = [1.,1.]
 		var contact = [false,false]
