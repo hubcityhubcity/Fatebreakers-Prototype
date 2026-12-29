@@ -75,15 +75,22 @@ func track(before, after, speed, clock):
 func total(values):
 	return values.reduce(func(a,b): return a+b,0.)
 
+# Round each stage exactly as in the FB2 transfer code.
+func elapsed_ms(values,count):
+	var ms = 0
+	for i in count:
+		ms += clampi(roundi(values[i]*1000),1,119999)
+	return ms
+
 func finish(course, surge):
 	if times.size()!=4: return
 	var key = str(course)
 	var prior = best.get(key,[])
 	var status = "SURGE RUN  •  Unranked"
 	if not surge:
-		status = "First record" if prior.is_empty() else "Best %.2f s" % total(prior)
-		if prior.is_empty() or total(times)<total(prior):
-			if not prior.is_empty(): status = "New best  •  %.2f s faster" % (total(prior)-total(times))
+		status = "First record" if prior.is_empty() else "Best %.3f s" % (elapsed_ms(prior,4)/1000.)
+		if prior.is_empty() or elapsed_ms(times,4)<elapsed_ms(prior,4):
+			if not prior.is_empty(): status = "New best  •  %.3f s faster" % ((elapsed_ms(prior,4)-elapsed_ms(times,4))/1000.)
 			best[key] = times.duplicate()
 			if not save_records(): status = "Record in memory only"
 	var trigger = "Unused" if activation<0 else "%.1f m" % activation
