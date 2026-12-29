@@ -95,6 +95,7 @@ func portrait(style: int, skin: Color):
 
 func build(color, style := 0):
 	tint = Color(color)
+	build_water(style)
 	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][style])
 	var canvas := Color("efe3c8")
 	fabric.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -147,6 +148,60 @@ func build(color, style := 0):
 		finish_joint(elbow)
 		limbs.append([hip,knee,shoulder,elbow])
 
+# Fixed pool per lane. Water space stays level when the swimmer rolls.
+var foam := MultiMeshInstance3D.new()
+var lane_phase := 0.
+var foam_centers := PackedVector3Array()
+
+func build_water(style: int):
+	lane_phase = style*.48
+	var drop := SphereMesh.new()
+	drop.radial_segments = 6
+	drop.rings = 2
+	drop.height = 1.
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.vertex_color_use_as_albedo = true
+	drop.material = paint
+	var pool := MultiMesh.new()
+	pool.transform_format = MultiMesh.TRANSFORM_3D
+	pool.use_colors = true
+	pool.mesh = drop
+	pool.instance_count = 20
+	foam_centers.resize(pool.instance_count)
+	foam.multimesh = pool
+	add_child(foam)
+	foam.top_level = true
+	foam.hide()
+
+func water_pose(d: float, surface: Vector3):
+	foam.visible = d>201. and d<299.
+	if not foam.visible: return
+	foam.position = surface
+	var strength := smoothstep(201.,204.,d)*(1.-smoothstep(296.,299.,d))
+	for i in 2:
+		var side := i*2-1
+		var hand: Vector3 = limbs[i][3].to_global(Vector3(0,-.35,0))-surface
+		var contact := 1.-smoothstep(.03,.23,absf(hand.y))
+		for j in 10:
+			var slot := i*10+j
+			var t := fposmod(d*.26+j/7.+lane_phase+i*.07,1.)
+			var pos := Vector3(side*(.27+t*.69+.05*sin(17.*t)),.037,-.21+3.9*t)
+			var size := Vector3(.15,.062,.66)*sin(PI*t)*strength
+			var color := Color("c5ffff").lerp(Color("2683a7"),t)
+			if j>=7:
+				var arc := (j-7)*.5
+				pos = Vector3(hand.x+side*arc*.18,.045+contact*sin(arc*PI)*.18,hand.z+arc*.32)
+				size = Vector3(.11,.135,.21)*contact*strength
+				color = Color("efffff")
+			# Keep scale nonsingular even when the droplet is submerged.
+			if size.y<.002:
+				pos.y = -.2
+				size = Vector3.ONE*.001
+			foam_centers[slot] = pos
+			foam.multimesh.set_instance_transform(slot,Transform3D(Basis(Vector3.UP,side*.19)*Basis.from_scale(size),pos))
+			foam.multimesh.set_instance_color(slot,color)
+
 func pose(d: float, reveal: float):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
@@ -154,14 +209,18 @@ func pose(d: float, reveal: float):
 	var flying = smoothstep(298.,302.,d)*moving
 	var swimming = prone-flying
 	var burst = sin(PI*clampf(reveal/2.5,0.,1.))
+	var surface := position
+	# Hold entry/exit angles steady during the crossfade to avoid wrap flips.
+	var crawl := (clampf(d,202.,298.)-202.)*TAU/6.+lane_phase
+	var wet: float = swimming*(1.-burst)
 	var phase = d*1.85
 	var swing = sin(phase)*moving
 	var glide = flying*(1.-burst)
 	var tilt = -1.54*swimming*(1.-burst)-1.17*glide
 	rotation.x = tilt
 	torso.rotation.x = (-.19-.28*climb)*moving*(1.-prone)
-	torso.rotation.y = .16*swing*(1.-flying)
-	position.y += .93 + (.085*absf(swing))*(1.-prone) - .48*swimming + flying*(.42+.12*sin(d*.35)) + .2*burst
+	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet
+	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.42+.12*sin(d*.35)) + .2*burst
 	scarf.position = torso.transform * Vector3(0,.61,.21)
 	scarf.rotation = Vector3(-tilt+.24+.19*sin(phase)*moving,.18*swing,0)
 	clasp.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
@@ -173,11 +232,17 @@ func pose(d: float, reveal: float):
 		joints[0].rotation.x = lerpf(.78*stride+.31*bend+.32*climb,.21*stride,prone)
 		joints[1].rotation.x = lerpf(-1.22*bend-.35*climb,-.19*bend,prone)
 		var arm = -.67*stride + climb*(1.65-.45*stride)
-		var stroke = phase*.55 + i*PI
-		arm = lerp_angle(arm,stroke,swimming*(1.-burst))
+		var stroke := PI*(1-i)-crawl
+		var recovery := maxf(0.,-sin(stroke))
+		var pull := maxf(0.,sin(stroke))
+		var kick := 3.*crawl+i*PI
+		joints[0].rotation.x = lerpf(joints[0].rotation.x,.236*sin(kick),wet)
+		joints[1].rotation.x = lerpf(joints[1].rotation.x,-.38*maxf(0.,cos(kick)),wet)
+		arm = lerpf(arm,wrapf(stroke,-PI,PI),wet)
 		joints[2].rotation.x = lerp_angle(arm,2.87,glide)
-		joints[2].rotation.z = side*(.12+.26*swimming+.28*glide+1.24*burst)
-		joints[3].rotation.x = moving*(1.32-.5*climb)*(1.-prone)+swimming*.55
+		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+.28*glide+1.24*burst)
+		joints[3].rotation.x = moving*(1.32-.5*climb)*(1.-prone)+wet*(.79*pull+1.23*recovery)
+	water_pose(d,surface)
 
 # One instanced mesh for both fans of tapered Limit Breaker crystals.
 var mantle
