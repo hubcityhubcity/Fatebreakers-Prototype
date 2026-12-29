@@ -600,6 +600,8 @@ var course_map = preload("res://course_map.gd").new()
 
 # One instanced draw per stage for repeating track marks.
 var rung_frames = []
+var ledge_bounds = []
+var district_triangles = []
 func stage_marks(track, stage, length):
 	var marks = MultiMesh.new()
 	marks.transform_format = MultiMesh.TRANSFORM_3D
@@ -635,6 +637,108 @@ func stage_marks(track, stage, length):
 	group.material_override = mat
 	track.add_child(group)
 
+# Bake flat-shaded architecture once per district. No per-frame scenery work.
+class District:
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	func face(a: Vector3,b: Vector3,c: Vector3,d: Vector3,dye: Color):
+		var n := vertices.size()
+		vertices.append_array([a,b,c,d])
+		colors.append_array([dye,dye,dye,dye])
+		indices.append_array([n,n+1,n+2,n,n+2,n+3])
+
+	# Vertical prism with independently tapered footprint and crown.
+	func pillar(center: Vector3, size: Vector3, dye: Color, bottom := 1., top := 1., sides := 4):
+		var base := center-Vector3.UP*size.y*.5
+		var roof := center+Vector3.UP*size.y*.5
+		var scale_factor := .5/cos(PI/sides)
+		for i in sides:
+			var a := (2*i-1)*PI/sides
+			var b := (2*i+1)*PI/sides
+			var u := Vector3(cos(a),0,sin(a))*size*scale_factor
+			var v := Vector3(cos(b),0,sin(b))*size*scale_factor
+			face(base+u*bottom,base+v*bottom,roof+v*top,roof+u*top,dye.darkened(.24-.17*cos(a+.4)))
+			var n := vertices.size()
+			vertices.append_array([roof,roof+u*top,roof+v*top])
+			colors.append_array([dye,dye,dye])
+			indices.append_array([n,n+1,n+2])
+
+	func build(stage: int, origin: Vector3, rise: float, checks: Array, verify: bool):
+		var accent := Color(["f6ae72","c29aff","71e5d5","ffd783"][stage])
+		# Keep silhouettes across the lanes from the tracking camera.
+		for i in 20:
+			var p := origin+Vector3(-13.-2.*sin(i*1.7),rise*(i+.5)/20.,-5.*(i+.5))
+			var h := 3.+2.*sin(i*2.37+stage)
+			match stage:
+				0: # Terraced city, lit windows and rooftop transmitters.
+					pillar(p+Vector3(-9,h-5.,0),Vector3(6,19.+h,4.8),Color("383166"))
+					pillar(p+Vector3(0,h-6.,0),Vector3(4,12.,4.2),Color("514078"))
+					pillar(p+Vector3.UP*(h+.2),Vector3(3,.4,3),Color("78639b"))
+					for j in 4:
+						pillar(p+Vector3(2.02,h-.75-j*.92,0),Vector3(.05,.17,2.8 if j%2 else 1.6),accent if (j+i)%3==0 else Color("9986cd"))
+					if i%3==0:
+						pillar(p+Vector3.UP*(h+1.7),Vector3(.10,2.7,.10),accent)
+				1: # Split basalt slope with amethyst seams.
+					for j in 3:
+						var rock := p+Vector3(-j*3.,h+j*2.-7.,0)
+						pillar(rock,Vector3(4.2,15.,5.8),Color("604881").darkened(.13*j),1.13,.82,6)
+						pillar(rock+Vector3.UP*7.56,Vector3(3.44,.14,4.75),accent if j==0 else Color("8566ad"),1.,.96,6)
+					if i%2==0:
+						pillar(p+Vector3.UP*(h+2.),Vector3(1.3,3.1,1.6),Color("ae81ec"),1.,.04,5)
+				2: # Flooded aqueduct. Broken spans frame the far shore.
+					pillar(p+Vector3.UP*1.4,Vector3(1.35,6.,1.45),Color("366388"),1.32,.92)
+					pillar(p+Vector3.UP*4.5,Vector3(1.75,.3,1.85),accent)
+					if i%4!=3:
+						var next_x := -13.-2.*sin((i+1)*1.7)
+						var span := Vector3(next_x-p.x,0,-5.)
+						for j in 8:
+							var t := (j+.5)/8.
+							var crown := p+span*t+Vector3.UP*(4.8+2.*sqrt(1.-pow(2.*t-1.,2)))
+							pillar(crown,Vector3(1.25,.88,.68),Color("569da8"))
+					for j in 3:
+						pillar(p+Vector3(-3.-j*2.,.02,-1.+j),Vector3(2.7,.04,.085),accent)
+				3: # Floating islands with gilded rims and suspended shards.
+					var island := p+Vector3(-h*1.6,h*2.-7.,0)
+					pillar(island,Vector3(5.,6.,4.6),Color("654e96"),.04,1.,6)
+					pillar(island+Vector3.UP*3.07,Vector3(5.,.16,4.6),accent,1.,.96,6)
+					pillar(island+Vector3.UP*3.3,Vector3(4.8,.34,4.4),Color("9281c8"),1.,.91,6)
+					pillar(island+Vector3.UP*5.2,Vector3(1.,3.6,1.),Color("baa0ec"),1.,.03,5)
+		# Camera-side ledges stay below track level.
+		for side in [-1,1]:
+			for i in 25:
+				var edge := origin+Vector3(side*8.38,rise*i/25.,-4.*i-2.)
+				if verify and side==1:
+					checks.append(AABB(edge-Vector3(.38,2.375,1.98),Vector3(.76,2.42,3.96)))
+				pillar(edge-Vector3.UP*1.2,Vector3(.76,2.35,3.96),Color("453667"),.6,1.)
+				pillar(edge,Vector3(.73,.09,3.64),accent)
+		if stage==2:
+			pillar(origin+Vector3(-17,-.21,-50),Vector3(18,.4,100),Color("146286"))
+		if verify:
+			for v in vertices:
+				assert(v.is_finite() and absf(v.x)>=7.99)
+		for boundary in (2 if stage==3 else 1):
+			var line := origin+Vector3(0,rise,-100.)*boundary
+			for tile in range(1,32,2):
+				pillar(line+Vector3(tile*.5-7.75,.08,0),Vector3(.5,.035,.35),Color("fff8e0"))
+		var data := []
+		data.resize(Mesh.ARRAY_MAX)
+		data[Mesh.ARRAY_VERTEX] = vertices
+		data[Mesh.ARRAY_COLOR] = colors
+		data[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mesh.surface_set_material(0,paint)
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		return node
+
 func point(d):
 	return Vector3(0,clampf(d-100,0,100)*FighterRig.SLOPE+maxf(0,d-300)*0.35,-d)
 
@@ -647,15 +751,11 @@ func _ready():
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
 		track.rotation.x = atan2(b.y-a.y,100)
 		stage_marks(track,s,a.distance_to(b))
+		var district = District.new()
+		add_child(district.build(s,a,b.y-a.y,ledge_bounds,test))
+		if test: district_triangles.append(district.indices.size()/3)
 		for lane in 7:
 			box(track,Vector3(.045,.02,a.distance_to(b)),Vector3((lane-3)*2.5,.11,0),"8270c5")
-	for i in 41:
-		for side in [-1,1]:
-			box(self,Vector3(.2,4,.3),point(i*10)+Vector3(side*8,2,0),"ad74ff" if i%10 else "ffda87")
-		if i%10==0:
-			for tile in 32:
-				if tile%2==0: continue
-				box(self,Vector3(.5,.035,.35),point(i*10)+Vector3(tile*.5-7.75,.08,0),"fff8e0")
 	for i in 6:
 		var f = preload("res://fighter.gd").new()
 		add_child(f)
@@ -737,6 +837,12 @@ func _ready():
 			render_race([meter,meter,meter,meter,meter,meter],0.)
 			for racer in fighters:
 				assert(camera.is_position_in_frustum(racer.global_position))
+				for ledge in ledge_bounds:
+					if absf(ledge.get_center().z+meter)<18.:
+						assert(ledge.intersects_segment(camera.position,racer.global_position)==null)
+		assert(ledge_bounds.size()==100 and district_triangles.size()==4)
+		assert(district_triangles.max()<6000)
+		print("PASS: scenery lane clearance, camera rays and triangle budget ",district_triangles)
 		render_race(sample,0.)
 		print("PASS: six lanes inside camera frustum at all 401 course samples")
 		var previous = []
