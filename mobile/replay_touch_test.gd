@@ -21,6 +21,28 @@ func check():
 	game.memory_frames = []
 	for width in [1280,1560,1600]:
 		root.size = Vector2i(width,720)
+		var original = game.profile_code()
+		var clips = game.frames.duplicate(true)
+		await tap(game.course.get_global_rect().get_center())
+		await tap(game.graphics_button.get_global_rect().get_center())
+		assert(game.measuring and game.diagnostics.visible)
+		game.set_process(false)
+		game.sample_start = -1
+		game.sample_count = 0
+		game.stalls = 0
+		game.worst_ms = 0.
+		game.measure_frame(0)
+		for n in range(1,726):
+			game.measure_frame(n*20000)
+			if n==540: assert(game.cinematic.visible and game.fighters[0].mantle.visible)
+		assert(game.report_ready and "50.0 FPS" in game.diagnostics.text and game.stalls==0)
+		await process_frame
+		assert(game.diagnostics.get_global_rect().end.x<=width)
+		await tap(game.replay.get_global_rect().get_center())
+		assert(not game.measuring and game.cursor<0 and game.action.visible)
+		assert(game.profile_code()==original and game.frames==clips)
+		game.set_process(true)
+		print("PASS: graphics preview, synthetic frame timing and exit at ",width)
 		game.toggle_replay(true)
 		await process_frame
 		await process_frame
