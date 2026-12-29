@@ -211,3 +211,12 @@ SHA256 6dc61305dfedc3639cd0e1d32e05ed6ecf871ab4c6b354ca040d11b4a91f3fac
 Terrain prototype. Four static district meshes with terraced city, amethyst basalt, broken aqueduct and floating islands replace 82 posts and 80 separate boundary tiles. Scene geometry nodes 319 to 161. New meshes have 3156, 3702, 4044 and 2964 triangles. Five warm headless scene creation trials on build host gave median 27.286 ms in 0.28 and 38.482 ms in 0.29. No GPU timing or device results yet. Compare two Galaxy Graphics Tests against the 0.24/0.27 table above. Check sight lines in close races and first-load pacing.
 
 30 race checks including scenery lane limits, camera to racer center rays against near ledges at 401 aligned samples, 15 simulated touch and five recovery tests passed. Godot 4.8 stable, SDK 36. APK signatures v2/v3, alignment, archive, landscape, ARM64, launcher and compiled assets verified. Rules, benchmark, camera and profiles unchanged. Next pass on directed rivalry shots and timing readability. Keep the ten-second charge as its own subsequent gameplay milestone.
+
+## Android 0.30 | 2026-12-29
+
+[Fatebreakers-0.30-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-b81d595b928881919d64970b4b17b5c6_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-b81d595b928881919d64970b4b17b5c6_ff42dff4b4d081919d9fd54f2d291234
+SHA256 1c1b4a69bbd475f4d675b54bd659c0e608fad36ef446f6cc8915fb276dcd0d32
+27739853 bytes. Separate trial30 with fresh debug key. Keep previous install, transfer before racing. Graphics Test safe before import.
+
+Rivalry pass. Terrain-specific angles blend toward adjacent lanes based on recorded distances. Wide framing at gates, transitions and finish. Last 20 m before hazards now show distance and wait cue, then tap cue at entry. No changes to scoring, profile, replay format or Graphics Test schedule. 31 regression checks including 968 crossover samples, 18 simulated touch checks at three widths and five recovery checks passed. Godot 4.8 stable, SDK 36. Verified v2/v3 signatures, archive, alignment, ARM64, launcher, landscape and compiled scripts. Five warm batches of 400 headless six-racer view updates gave medians 126.3 us for 0.29 and 105.4 us for 0.30. Ranges overlap. No device speedup inferred. Compare first and immediate repeat against Galaxy table in 0.28 section. Check actual visibility and camera comfort during passes. Next bounded gameplay milestone is the agreed ten-second charge start with recovery and compatible resume tests.
