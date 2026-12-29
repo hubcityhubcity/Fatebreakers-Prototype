@@ -690,6 +690,7 @@ func _ready():
 	setup_clips(hud)
 	setup_profile(hud)
 	setup_selector(hud)
+	setup_pause(hud)
 	render_race()
 	if test:
 		assert(not course_map.visible)
@@ -721,6 +722,16 @@ func _ready():
 		assert(pose.is_equal_approx(runner.limbs[0][3].global_transform))
 		print("PASS: six motion samples, awakening and repeatable pose")
 		press()
+		while running and reveal<=0: advance(.016)
+		assert(reveal>0)
+		var stopped = [race_time,reveal,frames.size(),dist.duplicate(),profile_code()]
+		pause_trial()
+		for tick in 180: advance(.016)
+		press()
+		assert(not used and stopped==[race_time,reveal,frames.size(),dist,profile_code()])
+		resume_trial()
+		assert(action.disabled)
+		print("PASS: awakening pause freezes positions, clip, profile and reveal")
 		for i in 6000:
 			advance(.016)
 		assert(results.size()==6 and surge and awakened and not used)
@@ -1244,6 +1255,7 @@ func toggle_replay(memory = false):
 		splits.hide()
 		previous_title = title.text
 		cursor = 0
+		get_tree().quit_on_go_back = false
 		training.hide()
 		action.hide()
 		memory_button.hide()
@@ -1262,6 +1274,7 @@ func toggle_replay(memory = false):
 		show_transport(true)
 	else:
 		cursor = -1
+		get_tree().quit_on_go_back = true
 		replay.offset_right = 440
 		clean_button.hide()
 		clean_view.hide()
@@ -1319,6 +1332,74 @@ func setup_start(hud):
 	charge.add_theme_stylebox_override("fill",fill)
 	charge.hide()
 
+# Offline trials stay in memory during interruptions. Never advance on focus gain.
+var suspend_button = Button.new()
+var pause_screen = ColorRect.new()
+var pause_status = Label.new()
+var resume_button = Button.new()
+
+func setup_pause(hud):
+	hud.add_child(suspend_button)
+	suspend_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	suspend_button.offset_left = -238
+	suspend_button.offset_right = -56
+	suspend_button.offset_top = 186
+	suspend_button.offset_bottom = 278
+	suspend_button.text = "PAUSE"
+	suspend_button.add_theme_font_size_override("font_size",24)
+	suspend_button.pressed.connect(pause_trial)
+	suspend_button.hide()
+	hud.add_child(pause_screen)
+	pause_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_screen.color = Color("0e0924ef")
+	pause_screen.hide()
+	pause_screen.add_child(pause_status)
+	pause_status.set_anchors_preset(Control.PRESET_CENTER)
+	pause_status.offset_left = -490
+	pause_status.offset_right = 490
+	pause_status.offset_top = -162
+	pause_status.offset_bottom = 8
+	pause_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pause_status.add_theme_font_size_override("font_size",32)
+	pause_status.modulate = Color("e3d6ff")
+	pause_screen.add_child(resume_button)
+	resume_button.set_anchors_preset(Control.PRESET_CENTER)
+	resume_button.offset_left = -215
+	resume_button.offset_right = 215
+	resume_button.offset_top = 48
+	resume_button.offset_bottom = 158
+	resume_button.add_theme_font_size_override("font_size",28)
+	resume_button.text = "RESUME TRIAL"
+	resume_button.pressed.connect(resume_trial)
+
+func pause_trial():
+	if not running or pause_screen.visible: return
+	var state = "Overdrive ready"
+	if used: state = "Overdrive spent"
+	if boost>0: state = "Overdrive    /    %.2f s left" % boost
+	if start_ticks>0: state = "Starting lights"
+	if reveal>0: state = "Limit Breaker"
+	pause_status.text = "%s    /    PAUSED\n%d m    •    %.2f s\n%s" % [TRIAL_NAMES[selected_trial()],dist[0],player_time if dist[0]>=400 else race_time,state]
+	pause_screen.show()
+	suspend_button.hide()
+	action.disabled = true
+
+func resume_trial():
+	if not running or not pause_screen.visible: return
+	pause_screen.hide()
+	suspend_button.visible = reveal<=0
+	action.disabled = used or reveal>0 or start_ticks>0 or dist[0]>=400
+
+func _notification(what):
+	if what not in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_GO_BACK_REQUEST]: return
+	if not is_node_ready(): return
+	if running:
+		pause_trial()
+	elif cursor>=0:
+		if clean_view.visible: leave_clean_loop()
+		elif not frozen: toggle_pause()
+
 func tap_action():
 	if running:
 		press()
@@ -1335,6 +1416,7 @@ func tap_action():
 	guide()
 
 func guide():
+	suspend_button.visible = running and reveal<=0 and not pause_screen.visible
 	var visible_now = running and reveal<=0 and dist[0]<400
 	var seconds = ceili(float(start_ticks)/Engine.physics_ticks_per_second)
 	for i in 3:
@@ -1360,7 +1442,7 @@ func guide():
 	coach.visible = not coach.text.is_empty()
 
 func press():
-	if start_ticks>0: return
+	if pause_screen.visible or start_ticks>0: return
 	if selector.visible or overlay.visible or rebuild.visible: return
 	if cursor >= 0: return
 	if running:
@@ -1385,6 +1467,7 @@ func press():
 	dist.fill(0.)
 	results.clear()
 	running = true
+	get_tree().quit_on_go_back = false
 	used = false
 	boost = 0.
 	surge = false
@@ -1394,7 +1477,7 @@ func press():
 	action.text = "CRIMSON OVERDRIVE"
 
 func step(dt):
-	if not running: return
+	if pause_screen.visible or not running: return
 	if reveal>0:
 		reveal -= dt
 		if reveal<=0: action.disabled = used
@@ -1454,6 +1537,7 @@ func step(dt):
 		replay.text = "WATCH FINISH"
 		replay.show()
 		running = false
+		get_tree().quit_on_go_back = true
 		action.disabled = false
 		action.text = "RACE AGAIN"
 		show_course()
@@ -1483,6 +1567,7 @@ func render_race(positions = dist, remaining = reveal):
 
 # Store only the closing stretch. Playback never touches simulation or saves.
 func advance(dt):
+	if pause_screen.visible: return
 	if cursor >= 0:
 		if frozen: return
 		if hold_tick:
