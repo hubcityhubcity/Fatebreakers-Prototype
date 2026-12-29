@@ -67,3 +67,9 @@ Added synchronized Limit Breaker camera, 48 instanced sparks, title and letterbo
 Fatebreakers-0.11-debug.apk SHA256 47d6b30eafee3b954885b65198317f33767a289a64cae549f220e63dc2083df1. Separate trial11 install after debug key reset. FB1 0.10 import verified before racing. Reuse signing key if available. Local records.cfg and clips excluded from transfer.
 
 Four interpolated stage times vs prior fastest complete race per trial. Activation distance shown. Surge races unranked. Regression suite, restart, slower retry, replay isolation and 1280/1560 layout bounds passed. APK v2/v3, alignment, archive, script, ARM64 and landscape launcher verified. Device performance and rendering unverified. Next focus on earned progression and mobile visual QA.
+
+## Android 0.12 | 2026-12-28
+
+Fatebreakers-0.12-debug.apk SHA256 f0f707b2da8bc86893c1d047161033dda35f592f82f8b7197ad65e07d88601c6. Separate trial12 after signing key reset. Reuse private debug key when available. Restore FB1 before racing. Clips and records stay local.
+
+Rebuild lets players redistribute earned points between races. 15 headless PASS groups including cancel, reset, budget, cap and save. Tested 0.11 profile import, 1280 and 1560 wide layout bounds, changed Willpower, cold restart, retained awakening and 6s boost. APK v2/v3 signatures, alignment, archive, scripts, ARM64 and landscape launcher verified. No rendered or phone test. Next check device touch and framing, preserve records across installs and expand progression.
