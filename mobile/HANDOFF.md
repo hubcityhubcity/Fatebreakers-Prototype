@@ -139,3 +139,9 @@ On pause save profile-bound tick and activation data. Cold start rebuilds offlin
 Fatebreakers-0.23-debug.apk SHA256 d099185592e97acdea6844170de2085b36a9d8991b18927981d5b356c9e9a162. Separate trial23 after signing key reset. FB1/FB2/FB3 before racing. Local clips and checkpoints.
 
 Limit Breaker cosmetic mantle uses eight instanced crystals. Reveal tied to cinematic phase, fans spread in flight and turn gold during surge/boost. Replay frame field five stores appearance, legacy frames supported. 26 regression and 12 simulated touch groups plus five recovery phases passed. Tip projection bounds checked at 401 course and 150 reveal samples. Xvfb could not open display sockets. Actual rendering, clipping and phone performance need visual QA. APK v2/v3, alignment, archive, scripts, ARM64 and landscape verified.
+
+## Android 0.24 | 2026-12-29
+
+Fatebreakers-0.24-debug.apk SHA256 917159f180d33d471cdcecc9d2f94c7d44b51d1eff2ad1c6d1efeadd1fc4dd7a. Separate trial24 after key reset. FB1/FB2/FB3 before racing. Graphics Test safe before import.
+
+Choose Trial > Graphics Test. 14.5 s demonstration of all stages and Limit Breaker with resolution, average process FPS, longest interval and count over 50 ms. Preview only. 26 regression, 15 simulated touch and five recovery phases passed. Real-time headless preview exited with empty profile. APK signatures v2/v3, alignment, archive, assets, ARM64 and landscape verified. Actual Galaxy rendering and frame pacing still unknown. User reported prior links opened blank chat. Offer Library search fallback.
