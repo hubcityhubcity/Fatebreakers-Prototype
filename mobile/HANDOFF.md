@@ -121,3 +121,9 @@ Choose Trial opens four cards with hazards, gold times, unlock progress, persona
 Fatebreakers-0.20-debug.apk SHA256 884003a77514aba64e7891f6dedbab78010a012eefab6139fa987c57aeadd938. Separate trial20 after key reset. Restore FB1/FB2/FB3 before first race. Replays stay local.
 
 UI tap_action adds 3-second start lights before physics. Direct press remains immediate for simulations. Hazard prompts, boost meter and first point reminder. 24 headless PASS groups, 9 touch groups at three widths. Fresh first surge, replay isolation and timed Headwind win passed with identical 62.875833 seconds with and without countdown. APK v2/v3 signatures, alignment, archive, scripts, ARM64 and landscape launcher verified. Device rendering and performance still unverified. Next consider pause/resume on interruptions and device QA.
+
+## Android 0.21 | 2026-12-29
+
+Fatebreakers-0.21-debug.apk SHA256 7fa01825bbfcf9bb45e605dddcb93a46b039c87eff9f3c74c15847b6eedff594. Separate trial21 after key reset. Restore FB1/FB2/FB3 before racing. Clips local.
+
+Manual pause plus focus loss, OS pause and Back while racing or replaying. Explicit resume only. In memory only, no process death recovery. 25 headless PASS groups, 12 touch groups at three widths. Extra 300-tick interruption produced identical 62.4025 s finish, clean replay interruption froze cursor. APK signatures v2/v3, alignment, archive, assets, ARM64 and landscape launcher passed. Physical interruption and rendering untested. Next prioritize on-device QA and interrupted trial recovery.
