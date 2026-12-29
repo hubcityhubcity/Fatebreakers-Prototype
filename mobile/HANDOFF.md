@@ -133,3 +133,9 @@ Manual pause plus focus loss, OS pause and Back while racing or replaying. Expli
 Fatebreakers-0.22-debug.apk SHA256 eb76320bb2c15745f73286428b22097ec2415447510d61e9a220a59cfc54d50b. Separate trial22 after key reset. Import FB1/FB2/FB3 before racing. Clips and paused trials local.
 
 On pause save profile-bound tick and activation data. Cold start rebuilds offline simulation and replay, waiting for explicit resume. No recovery without a successful pause save. Reset reveal timer on new trials. 25 regression and 12 simulated touch groups passed. In mobile run export XDG_DATA_HOME=$(mktemp -d) FB_RECOVERY_TEST=isolated then for m in start reveal boost finish done; do timeout 10 godot --headless --script recovery_test.gd -- "$m" || break; done. Countdown, awakening and Overdrive matched across processes, 62.875833 s finish, clips and single rewards verified. Stale and damaged checkpoints ignored. APK v2/v3, alignment, archive, ARM64 and landscape launcher verified. Physical testing and recovery latency still open. Next prioritize device QA and progression.
+
+## Android 0.23 | 2026-12-29
+
+Fatebreakers-0.23-debug.apk SHA256 d099185592e97acdea6844170de2085b36a9d8991b18927981d5b356c9e9a162. Separate trial23 after signing key reset. FB1/FB2/FB3 before racing. Local clips and checkpoints.
+
+Limit Breaker cosmetic mantle uses eight instanced crystals. Reveal tied to cinematic phase, fans spread in flight and turn gold during surge/boost. Replay frame field five stores appearance, legacy frames supported. 26 regression and 12 simulated touch groups plus five recovery phases passed. Tip projection bounds checked at 401 course and 150 reveal samples. Xvfb could not open display sockets. Actual rendering, clipping and phone performance need visual QA. APK v2/v3, alignment, archive, scripts, ARM64 and landscape verified.
