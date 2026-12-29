@@ -578,6 +578,26 @@ func _ready():
 		toggle_replay()
 		assert(not transport.visible and not playhead.visible and points()==1)
 		print("PASS: replay pause, awakening jump, seek boundaries, half speed and exit")
+		var before_loop = profile_code()
+		toggle_replay()
+		toggle_pause()
+		toggle_speed()
+		clean_button.pressed.emit()
+		assert(clean_view.visible and not frozen and slow and cursor==1)
+		assert(not transport.visible and not replay.visible and not playhead.visible)
+		var saw_reveal = false
+		for tick in playing.size()*2:
+			advance(.016)
+			assert(not title.visible and not course_map.visible and not action.visible)
+			if cinematic.caption.visible: saw_reveal = true
+		assert(cursor==1 and saw_reveal)
+		clean_view.pressed.emit()
+		assert(frozen and transport.visible and course_map.visible and cursor==1)
+		start_clean_loop()
+		toggle_replay()
+		assert(not clean_view.visible and not clean_button.visible and action.visible)
+		assert(profile_code()==before_loop and results==original and replay.offset_right==440)
+		print("PASS: clean half-speed loop, cinematic, tap return and profile isolation")
 		print("PASS: full awakening replay, input isolation and early exit")
 		press()
 		press()
@@ -591,6 +611,19 @@ func _ready():
 		assert(not frames.is_empty() and frames.all(func(f): return f[1]<=0))
 		assert(memory_frames.any(func(f): return f[1]>0))
 		var restored_title = title.text
+		toggle_replay()
+		assert(not moment_button.visible)
+		start_clean_loop()
+		for tick in frames.size():
+			advance(.016)
+			assert(not cinematic.visible and not title.visible)
+		assert(cursor==1 and not slow)
+		leave_clean_loop()
+		assert(frozen and title.visible and course_map.visible)
+		toggle_pause()
+		for tick in frames.size(): advance(.016)
+		assert(cursor==-1 and title.text==restored_title and points()==2)
+		print("PASS: normal speed finish loop and automatic exit after resuming")
 		toggle_replay(true)
 		assert(not frozen and not slow)
 		assert(cursor==0 and playing.size()==memory_frames.size())
@@ -833,7 +866,49 @@ var slow = false
 var hold_tick = false
 var moment = -1
 
+var clean_button = Button.new()
+var clean_view = Button.new()
+
+func setup_clean_view(hud):
+	hud.add_child(clean_button)
+	clean_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	clean_button.offset_left = 208
+	clean_button.offset_right = 440
+	clean_button.offset_top = -150
+	clean_button.offset_bottom = -50
+	clean_button.text = "CLEAN LOOP\nTap to return"
+	clean_button.add_theme_font_size_override("font_size",22)
+	clean_button.pressed.connect(start_clean_loop)
+	clean_button.hide()
+	# A transparent touch surface keeps the first returning tap off the controls.
+	hud.add_child(clean_view)
+	clean_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	clean_view.self_modulate = Color.TRANSPARENT
+	clean_view.focus_mode = Control.FOCUS_NONE
+	clean_view.pressed.connect(leave_clean_loop)
+	clean_view.hide()
+
+func show_transport(enabled):
+	transport.visible = enabled
+	replay.visible = enabled
+	playhead.visible = enabled
+	clean_button.visible = enabled
+	clean_view.visible = not enabled
+
+func start_clean_loop():
+	if cursor<0 or clean_view.visible: return
+	show_transport(false)
+	if frozen: toggle_pause()
+	display_clip(0)
+
+func leave_clean_loop():
+	if cursor<0 or not clean_view.visible: return
+	show_transport(true)
+	if not frozen: toggle_pause()
+	display_clip(maxi(0,cursor-1))
+
 func setup_transport(hud):
+	setup_clean_view(hud)
 	hud.add_child(transport)
 	transport.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	transport.offset_left = 452
@@ -917,7 +992,8 @@ func toggle_replay(memory = false):
 		action.hide()
 		memory_button.hide()
 		replay.show()
-		replay.text = "EXIT REPLAY"
+		replay.text = "EXIT"
+		replay.offset_right = 196
 		frozen = false
 		slow = false
 		hold_tick = false
@@ -927,10 +1003,12 @@ func toggle_replay(memory = false):
 		speed_button.text = "1×"
 		playhead.max_value = playing.size()
 		playhead.value = 0
-		transport.show()
-		playhead.show()
+		show_transport(true)
 	else:
 		cursor = -1
+		replay.offset_right = 440
+		clean_button.hide()
+		clean_view.hide()
 		transport.hide()
 		playhead.hide()
 		previewing = false
@@ -1041,14 +1119,14 @@ func render_race(positions = dist, remaining = reveal):
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
 		f.pose(positions[i],remaining if i==0 else 0.)
-	course_map.visible = (running or cursor>=0) and remaining<=0
+	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
 	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
 	var p = point(positions[0])
 	camera.position = p+Vector3(0,8,13)
 	camera.look_at(point(positions[0]+4)+Vector3.UP*1.8)
 	camera.fov = 75.
 	cinematic.set_active(remaining > 0)
-	title.visible = remaining <= 0
+	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0
 	halo.visible = remaining > 0
 	if remaining > 0:
@@ -1066,6 +1144,9 @@ func advance(dt):
 			hold_tick = false
 			return
 		if cursor == playing.size():
+			if clean_view.visible:
+				display_clip(0)
+				return
 			toggle_replay()
 			return
 		display_clip(cursor)
