@@ -92,3 +92,57 @@ func pose(d: float, reveal: float):
 		joints[2].rotation.x = lerp_angle(arm,2.87,glide)
 		joints[2].rotation.z = side*(.12+.26*swimming+.28*glide+1.24*burst)
 		joints[3].rotation.x = moving*(1.32-.5*climb)*(1.-prone)+swimming*.55
+
+# One instanced mesh for both fans of tapered Limit Breaker crystals.
+var mantle
+var plumes
+var tips = PackedVector3Array()
+
+func build_mantle():
+	var crystal = CylinderMesh.new()
+	crystal.radial_segments = 5
+	crystal.rings = 0
+	crystal.top_radius = 0.
+	crystal.bottom_radius = .5
+	crystal.height = 1.
+	var surface = StandardMaterial3D.new()
+	surface.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	surface.vertex_color_use_as_albedo = true
+	crystal.material = surface
+	plumes = MultiMesh.new()
+	plumes.transform_format = MultiMesh.TRANSFORM_3D
+	plumes.use_colors = true
+	plumes.mesh = crystal
+	plumes.instance_count = 8
+	tips.resize(8)
+	mantle = MultiMeshInstance3D.new()
+	mantle.multimesh = plumes
+	torso.add_child(mantle)
+	mantle.position = Vector3(0,.46,.22)
+	mantle.hide()
+
+func pose_mantle(d,remaining,unlocked,powered):
+	var opening = smoothstep(.48,.82,1.-remaining/2.5) if remaining>0 else 1.
+	mantle.visible = unlocked and opening>0.
+	if not mantle.visible: return
+	var flight = smoothstep(298.,302.,d)*(1.-smoothstep(396.,400.,d))
+	var spread = maxf(flight,.65 if powered else 0.)
+	var flare = sin(opening*PI)
+	var pulse = sin(d*.47)*.08*spread
+	var violet = Color("a36bff")
+	var gold = Color("ffce55")
+	visor.material_override.albedo_color = gold if powered else Color("ebd7ff")
+	for i in 8:
+		var side = -1 if i<4 else 1
+		var row = i%4
+		var angle = .30 + .19*row + .75*spread + pulse
+		var axis = Basis(Vector3.RIGHT,.34+.09*row)*Basis(Vector3.BACK,-side*angle)
+		var length = opening*(.68-.08*row+.46*spread+.35*flare)
+		var base = Vector3(.18*side,-.055*row,.045*row)
+		var center = base + axis.y*length*.5
+		tips[i] = base + axis.y*length
+		var size = Vector3(.115*opening,length,.09*opening)
+		plumes.set_instance_transform(i,Transform3D(axis*Basis.from_scale(size),center))
+		var tint = violet.lerp(Color("f4dfff"),row*.24)
+		if row==0 or powered: tint = gold.lerp(Color("fff6cb"),row*.22)
+		plumes.set_instance_color(i,tint)
