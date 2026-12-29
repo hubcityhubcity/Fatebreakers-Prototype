@@ -45,7 +45,7 @@ func reload():
 	var cfg = ConfigFile.new()
 	best.clear()
 	if not FileAccess.file_exists(path) or cfg.load(path)!=OK: return
-	for key in ["0","140","310"]:
+	for key in ["0","140","310","240"]:
 		var values = cfg.get_value("splits",key,[])
 		if typeof(values)!=TYPE_ARRAY or values.size()!=4: continue
 		if values.all(func(v): return typeof(v)==TYPE_FLOAT and is_finite(v) and v>0 and v<120):
