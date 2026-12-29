@@ -44,13 +44,14 @@ var notice = Label.new()
 var restore = Button.new()
 var copy = Button.new()
 
-# Fixed slots for calm, early wind and late wind. Zero means no ranked run.
-const RECORD_KEYS = ["0","140","310"]
+# Fixed slots for calm, early wind, late wind and undertow. Zero means no ranked run.
+const RECORD_KEYS = ["0","140","310","240"]
 
 func pack_records():
 	if splits.best.is_empty(): return ""
 	var data = ""
 	for key in RECORD_KEYS:
+		if key=="240" and not splits.best.has(key): break
 		if not splits.best.has(key):
 			data += "0".repeat(24)
 			continue
@@ -59,9 +60,9 @@ func pack_records():
 	return data
 
 func unpack_records(data):
-	if typeof(data)!=TYPE_STRING or data.length()!=72: return {}
+	if typeof(data)!=TYPE_STRING or data.length() not in [72,96]: return {}
 	var records = {}
-	for slot in 3:
+	for slot in (4 if data.length()==96 else 3):
 		var block = data.substr(slot*24,24)
 		if block=="0".repeat(24): continue
 		var values = []
@@ -75,7 +76,7 @@ func unpack_records(data):
 
 func profile_code():
 	var records = pack_records()
-	var body = ("FB1-" if records.is_empty() else "FB2-") + str(finishes) + "-"
+	var body = ("FB1-" if records.is_empty() else "FB3-" if records.length()==96 else "FB2-") + str(finishes) + "-"
 	for rank in ranks:
 		body += "%02d" % rank
 	body += "-%d" % int(awakened)
@@ -90,7 +91,7 @@ func import_code(raw):
 	var code = raw.strip_edges().to_upper()
 	var parts = code.split("-")
 	var records = {}
-	if parts.size()==6 and parts[0]=="FB2":
+	if parts.size()==6 and parts[0] in ["FB2","FB3"]:
 		records = unpack_records(parts[4])
 		if records.is_empty(): return false
 	elif parts.size()!=5 or parts[0]!="FB1": return false
@@ -195,8 +196,8 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste FB1 or FB2 code"
-	entry.max_length = 128
+	entry.placeholder_text = "Paste FB1, FB2 or FB3 code"
+	entry.max_length = 144
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
 	var row = HBoxContainer.new()
@@ -324,17 +325,21 @@ func box(parent, size, pos, color):
 const SKY_START = 310
 const SKY_UNLOCK = 30
 const SKY_SPEEDS = [6.,8.05,7.81,7.54,7.31,7.12]
+const TIDE_UNLOCK = 40
+const TIDE_SPEEDS = [6.,8.65,8.35,8.02,7.8,7.5]
+var tide = false
 var sky = false
 var playback_wind = 0
 var storm = false
 
 func wind_start():
-	return SKY_START if sky else (140 if storm else 0)
+	return 240 if tide else SKY_START if sky else (140 if storm else 0)
 
 func place_gates(start):
 	gates.visible = start > 0
 	for i in gates.get_child_count():
 		var marker = gates.get_child(i)
+		marker.material_override.albedo_color = Color("54ffaf" if start==240 else "ffb045" if marker.mesh.size.x>1 else "ff814b")
 		var distance = marker.get_meta("distance")
 		marker.position = point(start + distance - 140) + marker.get_meta("offset")
 
@@ -345,7 +350,7 @@ var race_time = 0.0
 var player_time = 0.0
 
 # Use the same per-stage precision as FB2, including at a medal boundary.
-const GOLD_MS = {"0":60000,"140":56000,"310":52000}
+const GOLD_MS = {"0":60000,"140":56000,"310":52000,"240":51000}
 var mastery = Label.new()
 var ribbons = []
 
@@ -406,10 +411,11 @@ func setup_mastery(hud):
 	mastery.add_theme_font_size_override("font_size",22)
 	mastery.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var player = fighters[0]
-	for index in 3:
-		var side = [0,-1,1][index]
-		var ribbon = player.part(player.scarf,Vector3(side*.25,.025,.65),Vector3(.15,.055,1.4 if side==0 else 1.12),Color(["ffce50","bf89ff","67f6ff"][index]))
+	for index in RECORD_KEYS.size():
+		var side = [0,-1,1,0][index]
+		var ribbon = player.part(player.scarf,Vector3(side*.25,.11 if index==3 else .025,.65),Vector3(.15,.055,1.4 if side==0 else 1.12),Color(["ffce50","bf89ff","67f6ff","54ffaf"][index]))
 		ribbon.rotation.y = side*.36
+		if index==3: ribbon.rotation.x = -.27
 		ribbons.append(ribbon)
 
 func best_ms(key):
@@ -429,8 +435,8 @@ func refresh_mastery():
 	var pb = best_ms(key)
 	var record = "No ranked time" if pb<0 else "Best %.3f s" % (pb/1000.)
 	var target = "GOLD EARNED" if has_gold(key) else "Gold at %.3f s" % (GOLD_MS[key]/1000.)
-	mastery.text = "%s    /    %s    /    %d of 3 ribbons" % [record,target,count]
-	mastery.text += "\n" + ("All trial ribbons earned" if count==3 else "Beat or match gold without a Surge to earn a scarf ribbon.")
+	mastery.text = "%s    /    %s    /    %d of 4 ribbons" % [record,target,count]
+	mastery.text += "\n" + ("All trial ribbons earned" if count==4 else "Beat or match gold without a Surge to earn a scarf ribbon.")
 	mastery.modulate = Color("ffdb78" if has_gold(key) else "e0dbff")
 	mastery.show()
 
@@ -467,23 +473,31 @@ func show_course():
 	place_gates(wind_start())
 	course.disabled = finishes < 1
 	course.text = "SWITCH TO TRIAL 01" if storm else "TRY 02   /   HEADWIND"
-	if storm and not sky and finishes>=SKY_UNLOCK: course.text = "TRY 03   /   SKYBREAK"
+	if storm and not sky and not tide and finishes>=SKY_UNLOCK: course.text = "TRY 03   /   SKYBREAK"
+	if sky and finishes>=TIDE_UNLOCK: course.text = "TRY 04   /   UNDERTOW"
 	if course.disabled: course.text = "02   /   FINISH 01 TO UNLOCK"
 
 func switch_course():
 	if overlay.visible or rebuild.visible: return
 	if running or cursor >= 0 or finishes < 1: return
-	if storm and not sky and finishes>=SKY_UNLOCK:
+	if sky and finishes>=TIDE_UNLOCK:
+		sky = false
+		tide = true
+	elif storm and not sky and not tide and finishes>=SKY_UNLOCK:
 		sky = true
 	else:
 		storm = not storm
 		sky = false
+		tide = false
 	splits.reset()
 	show_course()
 	title.text = "02    /    HEADWIND\n140–200 m   •   Overdrive cuts through wind" if storm else "01    /    ASCENSION\nYou are red"
 
-	if sky:
+	if tide:
+		title.text = "04    /    UNDERTOW\nSwim current   •   240–300 m   •   −50%"
+	elif sky:
 		title.text = "03    /    SKYBREAK\nFlight headwind   •   310–370 m"
+		if finishes<TIDE_UNLOCK: title.text += "\nUndertow unlocks at 40 finishes"
 	elif storm and finishes < SKY_UNLOCK:
 		title.text += "\nSkybreak unlocks at 30 finishes"
 
@@ -828,7 +842,7 @@ func _ready():
 		assert(RECORD_KEYS.all(func(key): return has_gold(key)))
 		splits.best = actual
 		refresh_mastery()
-		print("PASS: timed Skybreak gold, millisecond boundaries, three ribbons and FB2")
+		print("PASS: timed Skybreak gold, millisecond boundaries, four ribbons and FB3")
 		switch_course()
 		frames = load_clip("finish")
 		toggle_replay()
@@ -915,6 +929,41 @@ func _ready():
 		ranks.fill(0)
 		assert(read_training() and ranks==[0,0,0,2,10])
 		print("PASS: rebuild cancel, reset, lockout, budget, rank cap and saved redistribution")
+		finishes = 39
+		for i in 3: switch_course()
+		assert(not storm and not tide)
+		finishes = 40
+		ranks.fill(8)
+		for i in 3: switch_course()
+		assert(tide and not wind_at(239.99) and wind_at(240) and not wind_at(300))
+		for rank in [8,10]:
+			ranks.fill(rank)
+			finishes = rank*5
+			var mistimed = time_trial(0)
+			var current = time_trial(240)
+			print("Undertow rank ",rank," early ",mistimed," timed ",current)
+			assert(mistimed[0]>1 and current[0]==1 and current[1]<mistimed[1])
+		assert(has_gold("240") and ribbons[3].visible)
+		switch_course()
+		assert(not storm and not tide)
+		frames = load_clip("finish")
+		toggle_replay()
+		advance(.016)
+		assert(course_map.wind_start==240 and gates.visible)
+		toggle_replay()
+		splits.reload()
+		assert(splits.best.size()==4)
+		var latest = profile_code()
+		assert(latest.begins_with("FB3-") and latest.length()<=entry.max_length)
+		frames.clear()
+		memory_frames.clear()
+		finishes = 0
+		awakened = false
+		splits.best.clear()
+		assert(not import_code(latest.left(-1)))
+		assert(import_code(latest) and profile_code()==latest and ribbons[3].visible)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(splits.path))
+		print("PASS: Undertow unlock, timed win, replay, fourth ribbon and FB3")
 		for suffix in ["",".bak"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+suffix))
 		for slot in ["finish","awakening"]:
@@ -953,7 +1002,7 @@ func load_clip(slot):
 	var seen = false
 	for frame in data:
 		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4]: return []
-		if frame.size()==4 and (typeof(frame[3])!=TYPE_INT or frame[3] not in [0,140,310]): return []
+		if frame.size()==4 and (typeof(frame[3])!=TYPE_INT or frame[3] not in [0,140,310,240]): return []
 		if typeof(frame[0]) != TYPE_ARRAY or frame[0].size()!=6: return []
 		for d in frame[0]:
 			if typeof(d)!=TYPE_FLOAT or not is_finite(d) or d<0 or d>400: return []
@@ -1194,9 +1243,10 @@ func step(dt):
 	for i in 6:
 		if dist[i]>=400: continue
 		var speed = SPEED[i]
-		if sky: speed = SKY_SPEEDS[i]
+		if tide: speed = TIDE_SPEEDS[i]
+		elif sky: speed = SKY_SPEEDS[i]
 		elif storm and i==1: speed = 6.5
-		if wind_at(dist[i]) and (i!=0 or boost<=0): speed *= .6
+		if wind_at(dist[i]) and (i!=0 or boost<=0): speed *= .5 if tide else .6
 		if i==0:
 			speed *= 1.0 + .02*ranks[int(dist[0]/100)]
 			if boost>0: speed *= 1.85
@@ -1229,10 +1279,11 @@ func step(dt):
 	title.text = "%s   /   %d m   /   #%d    %s" % [STAGES[mini(3,int(dist[0]/100))],dist[0],results.find(0)+1 if results.has(0) else place,"SURGE" if surge else ""]
 	if storm:
 		if dist[0]<wind_start():
-			title.text += "\nHEADWIND IN %d m" % ceili(wind_start()-dist[0])
+			title.text += ("\nCURRENT IN %d m" if tide else "\nHEADWIND IN %d m") % ceili(wind_start()-dist[0])
 		elif wind_at(dist[0]):
-			title.text += "\n" + ("WIND BREAK" if boost>0 else "HEADWIND    /    −40%")
-		if not used: action.text = "PIERCE HEADWIND" if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
+			if tide: title.text += "\n" + ("CURRENT BREAK" if boost>0 else "UNDERTOW    /    −50%")
+			else: title.text += "\n" + ("WIND BREAK" if boost>0 else "HEADWIND    /    −40%")
+		if not used: action.text = ("BREAK CURRENT" if tide else "PIERCE HEADWIND") if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
 	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
 	if results.size()==6:
 		splits.finish(wind_start(),surge)
@@ -1246,7 +1297,7 @@ func step(dt):
 		action.disabled = false
 		action.text = "RACE AGAIN"
 		show_course()
-		title.text = "%s    /    #%d    /    %.2f s" % ["03 SKYBREAK" if sky else "02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
+		title.text = "%s    /    #%d    /    %.2f s" % ["04 UNDERTOW" if tide else "03 SKYBREAK" if sky else "02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
 
 func render_race(positions = dist, remaining = reveal):
 	for i in 6:
