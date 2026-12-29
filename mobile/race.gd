@@ -666,7 +666,8 @@ func _ready():
 	action.offset_top = -150
 	action.offset_bottom = -50
 	action.add_theme_font_size_override("font_size",26)
-	action.pressed.connect(press)
+	setup_start(hud)
+	action.pressed.connect(tap_action)
 	action.text = "START TRIAL"
 	hud.add_child(replay)
 	replay.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -1277,7 +1278,89 @@ func toggle_replay(memory = false):
 		render_race()
 
 
+var start_ticks = 0
+var lights = []
+var coach = Label.new()
+var charge = ProgressBar.new()
+
+func setup_start(hud):
+	hud.add_child(coach)
+	coach.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	coach.offset_left = 56
+	coach.offset_right = 780
+	coach.offset_top = -145
+	coach.offset_bottom = -50
+	coach.add_theme_font_size_override("font_size",26)
+	coach.add_theme_constant_override("outline_size",7)
+	coach.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach.hide()
+	for i in 3:
+		var light = ColorRect.new()
+		hud.add_child(light)
+		light.set_anchors_preset(Control.PRESET_CENTER)
+		light.offset_left = -183+126*i
+		light.offset_right = -69+126*i
+		light.offset_top = -114
+		light.offset_bottom = -96
+		light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		light.hide()
+		lights.append(light)
+	hud.add_child(charge)
+	charge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	charge.offset_left = -440
+	charge.offset_right = -56
+	charge.offset_top = -174
+	charge.offset_bottom = -158
+	charge.show_percentage = false
+	charge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill = StyleBoxFlat.new()
+	fill.bg_color = Color("ff315d")
+	charge.add_theme_stylebox_override("fill",fill)
+	charge.hide()
+
+func tap_action():
+	if running:
+		press()
+		return
+	press()
+	if not running: return
+	start_ticks = 3 * Engine.physics_ticks_per_second
+	action.disabled = true
+	clock_label.hide()
+	pace_label.hide()
+	title.text = TRIAL_NAMES[selected_trial()]+"    /    400 m"
+	charge.max_value = 5.0 + ranks[4]*.2
+	render_race()
+	guide()
+
+func guide():
+	var visible_now = running and reveal<=0 and dist[0]<400
+	var seconds = ceili(float(start_ticks)/Engine.physics_ticks_per_second)
+	for i in 3:
+		lights[i].visible = visible_now and (seconds>0 or race_time<.5)
+		lights[i].color = Color("62ffd3") if seconds==0 else Color("ff315d" if i<=3-seconds else "514764")
+	coach.visible = visible_now
+	charge.visible = visible_now and boost>0
+	if not visible_now: return
+	if seconds>0:
+		action.text = "START IN %d" % seconds
+		coach.text = "You’re red. Your fighter races automatically.\nTap Crimson Overdrive once after the start."
+	elif boost>0:
+		charge.value = boost
+		coach.text = "OVERDRIVE    /    +85%% speed\nActivated at %.1f m" % splits.activation
+	elif used:
+		coach.text = "Overdrive spent. Finish to earn a training point." if finishes==0 else ""
+	elif storm and dist[0]<wind_start()+60:
+		var hazard = "current" if tide else "headwind"
+		coach.text = "Save your boost for the %s at %d m." % [hazard,wind_start()]
+		if wind_at(dist[0]): coach.text = "Tap now to break through the %s." % hazard
+	else:
+		coach.text = "One boost    /    %.1f seconds\nTap Crimson Overdrive when you’re ready." % charge.max_value
+	coach.visible = not coach.text.is_empty()
+
 func press():
+	if start_ticks>0: return
 	if selector.visible or overlay.visible or rebuild.visible: return
 	if cursor >= 0: return
 	if running:
@@ -1285,6 +1368,7 @@ func press():
 			splits.activation = dist[0]
 			used = true
 			boost = 5.0 + ranks[4]*.2
+			charge.max_value = boost
 			action.disabled = true
 		return
 	course.hide()
@@ -1413,8 +1497,17 @@ func advance(dt):
 		display_clip(cursor)
 		return
 	if running:
+		if start_ticks>0:
+			start_ticks -= 1
+			if start_ticks==0:
+				action.disabled = false
+				action.text = "CRIMSON OVERDRIVE"
+				update_pace()
+			guide()
+			return
 		step(dt)
 		update_pace()
+		guide()
 		if dist[0] >= 275:
 			frames.append([dist.duplicate(),reveal,title.text,wind_start()])
 		if not running:
