@@ -692,6 +692,7 @@ func _ready():
 	setup_selector(hud)
 	setup_pause(hud)
 	render_race()
+	if not test: recover_pause()
 	if test:
 		assert(not course_map.visible)
 		open_selector()
@@ -1373,6 +1374,76 @@ func setup_pause(hud):
 	resume_button.text = "RESUME TRIAL"
 	resume_button.pressed.connect(resume_trial)
 
+# Reconstruct an interrupted offline trial from its fixed ticks and only input.
+# The profile includes the finish count, so a completed run cannot be claimed twice.
+const CHECKPOINT = "user://paused_v1.txt"
+var elapsed_ticks = 0
+var activation_tick = -1
+var rebuilding_race = false
+
+func forget_pause():
+	if not test and FileAccess.file_exists(CHECKPOINT):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CHECKPOINT))
+
+func save_pause():
+	var body = "%s|%d|%d|%d|%d|%d" % [profile_code(),selected_trial(),start_ticks,elapsed_ticks,activation_tick,int(surge)]
+	var path = ProjectSettings.globalize_path(CHECKPOINT)
+	var out = FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not out: return false
+	out.store_string(body+"|"+str(body.hash()))
+	out.flush()
+	var ok = out.get_error()==OK
+	out.close()
+	return ok and DirAccess.rename_absolute(path+".tmp",path)==OK
+
+func recover_pause():
+	if not FileAccess.file_exists(CHECKPOINT): return
+	var source = FileAccess.open(CHECKPOINT,FileAccess.READ)
+	if not source: return
+	var raw = source.get_as_text() if source.get_length()<=256 else ""
+	source.close()
+	var fields = raw.split("|")
+	if fields.size()!=7 or fields[0]!=profile_code(): return
+	if str("|".join(fields.slice(0,6)).hash())!=fields[6]: return
+	for i in range(1,6):
+		if not fields[i].is_valid_int() or fields[i].length()>5: return
+	var index = int(fields[1])
+	var countdown = int(fields[2])
+	var ticks = int(fields[3])
+	var trigger = int(fields[4])
+	var had_surge = int(fields[5])
+	if index<0 or index>=UNLOCK_AT.size() or finishes<UNLOCK_AT[index]: return
+	if countdown<0 or countdown>180 or ticks<0 or ticks>6000: return
+	if trigger< -1 or trigger>ticks or had_surge not in [0,1]: return
+	if countdown>0 and (trigger>=0 or ticks>0): return
+	if had_surge and not awakened: return
+	rebuilding_race = true
+	open_selector()
+	choose_trial(index)
+	if had_surge: awakened = false
+	tap_action()
+	start_ticks = countdown
+	if countdown==0:
+		action.disabled = false
+		action.text = "CRIMSON OVERDRIVE"
+		for tick in ticks:
+			if tick==trigger: press()
+			step(1./Engine.physics_ticks_per_second)
+			if dist[0]>=275:
+				frames.append([dist.duplicate(),reveal,title.text,wind_start()])
+			if results.size()==6: break
+		if trigger==ticks: press()
+		update_pace()
+	if results.size()==6 or surge!=bool(had_surge) or activation_tick!=trigger:
+		forget_pause()
+		get_tree().reload_current_scene.call_deferred()
+		return
+	render_race()
+	guide()
+	pause_trial()
+	pause_status.text = pause_status.text.replace("PAUSED","RESTORED")
+	rebuilding_race = false
+
 func pause_trial():
 	if not running or pause_screen.visible: return
 	var state = "Overdrive ready"
@@ -1381,12 +1452,15 @@ func pause_trial():
 	if start_ticks>0: state = "Starting lights"
 	if reveal>0: state = "Limit Breaker"
 	pause_status.text = "%s    /    PAUSED\n%d m    •    %.2f s\n%s" % [TRIAL_NAMES[selected_trial()],dist[0],player_time if dist[0]>=400 else race_time,state]
+	if not test and not rebuilding_race and not save_pause():
+		pause_status.text += "\nSave failed. Keep the app open."
 	pause_screen.show()
 	suspend_button.hide()
 	action.disabled = true
 
 func resume_trial():
 	if not running or not pause_screen.visible: return
+	forget_pause()
 	pause_screen.hide()
 	suspend_button.visible = reveal<=0
 	action.disabled = used or reveal>0 or start_ticks>0 or dist[0]>=400
@@ -1447,6 +1521,7 @@ func press():
 	if cursor >= 0: return
 	if running:
 		if not used and reveal<=0 and dist[0]<400:
+			activation_tick = elapsed_ticks
 			splits.activation = dist[0]
 			used = true
 			boost = 5.0 + ranks[4]*.2
@@ -1458,6 +1533,9 @@ func press():
 	edit_stats.hide()
 	transfer.hide()
 	splits.reset()
+	elapsed_ticks = 0
+	reveal = 0.
+	activation_tick = -1
 	race_time = 0.0
 	player_time = 0.0
 	training.hide()
@@ -1478,6 +1556,7 @@ func press():
 
 func step(dt):
 	if pause_screen.visible or not running: return
+	elapsed_ticks += 1
 	if reveal>0:
 		reveal -= dt
 		if reveal<=0: action.disabled = used
@@ -1515,7 +1594,7 @@ func step(dt):
 		reveal = 2.5
 		action.disabled = true
 		title.text = "YOU HAVE DEFIED FATE\nLIMIT BREAKER"
-		if not test:
+		if not test and not rebuilding_race:
 			var save = FileAccess.open("user://limit.save",FileAccess.WRITE)
 			if save: save.store_8(1)
 		return
@@ -1529,6 +1608,8 @@ func step(dt):
 		if not used: action.text = ("BREAK CURRENT" if tide else "PIERCE HEADWIND") if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
 	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
 	if results.size()==6:
+		if rebuilding_race: return
+		forget_pause()
 		splits.finish(wind_start(),surge)
 		finishes += 1
 		training.show()
