@@ -79,3 +79,9 @@ Rebuild lets players redistribute earned points between races. 15 headless PASS 
 Fatebreakers-0.13-debug.apk SHA256 60ee33768e0fe4a360613df6fa26b8b79f47d039dd721aa5f9e1d5075a2f0b07. Separate trial13 after signing key reset. Reuse key if available. Before first race import FB1 (no times) or FB2 (three fixed slots, four millisecond splits each). Clips stay local. Profile snapshots now back up records. FB1 still generated without records.
 
 16 headless PASS groups. Additional 0.12 FB1 import, single late wind record FB2 UI round trip, tamper rejection and cold restart passed. APK v2/v3 signatures, alignment, archive, assets, ARM64 and landscape launcher verified. No phone test. Next prioritize touch and rendered QA, replay controls and earned progression.
+
+## Android 0.14 | 2026-12-28
+
+Fatebreakers-0.14-debug.apk SHA256 e17a4a20951128968125aa6971ee5a970761319cfd0d7b121ee553310c076d31. Separate trial14 after key reset. Reuse private signing key when available. FB1/FB2 restore before racing. Clips remain local.
+
+Replay controls for pause, ±2 seconds, half speed, jump to first awakening frame and progress. 17 headless PASS groups. Simulated screen touches on preview at 1280x720 and 1560x720 passed for pause, forward, awaken, speed and exit. APK v2/v3, alignment, archive, launcher, ARM64 and landscape verified. Physical rendering and performance untested. Next consider a clean capture mode for screen recording, device QA and progression.
