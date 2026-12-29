@@ -735,6 +735,37 @@ func _ready():
 				assert(camera.is_position_in_frustum(racer.global_position))
 		render_race(sample,0.)
 		print("PASS: six lanes inside camera frustum at all 401 course samples")
+		var highs = [-1.,-1.]
+		var lows = [1.,1.]
+		var contact = [false,false]
+		var saved_hand
+		var saved_foam
+		for tick in 121:
+			var at = 220.+tick*.05
+			render_race([at,at,at,at,at,at],0.)
+			for swimmer in fighters:
+				assert(swimmer.foam.visible and swimmer.foam.position.y==70.)
+			for side in 2:
+				var height = runner.limbs[side][3].to_global(Vector3(0,-.35,0)).y-70.
+				highs[side] = maxf(highs[side],height)
+				lows[side] = minf(lows[side],height)
+				var splash = runner.foam_centers[side*10+7]
+				if absf(height)<.03:
+					assert(splash.y>0.)
+					contact[side] = true
+				if absf(height)>.25: assert(splash.y<0.)
+			if tick==0:
+				saved_hand = runner.limbs[0][3].global_transform
+				saved_foam = runner.foam_centers[1]
+		for side in 2:
+			assert(contact[side] and highs[side]>.3 and lows[side]<-.3)
+		render_race([100.,200.,300.,301.,400.,0.],0.)
+		for racer in fighters: assert(not racer.foam.visible)
+		render_race([220.,220.,220.,220.,220.,220.],0.)
+		assert(saved_hand.is_equal_approx(runner.limbs[0][3].global_transform))
+		assert(saved_foam.is_equal_approx(runner.foam_centers[1]))
+		print("PASS: bilateral swim contact, wake bounds and deterministic seek")
+		render_race(sample,0.)
 		var pose = runner.limbs[0][3].global_transform
 		render_race([300.,300.,300.,300.,300.,300.],1.25)
 		assert(absf(runner.rotation.x)<.01 and halo.visible)
