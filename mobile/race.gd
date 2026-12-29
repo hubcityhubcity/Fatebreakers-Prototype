@@ -44,11 +44,42 @@ var notice = Label.new()
 var restore = Button.new()
 var copy = Button.new()
 
+# Fixed slots for calm, early wind and late wind. Zero means no ranked run.
+const RECORD_KEYS = ["0","140","310"]
+
+func pack_records():
+	if splits.best.is_empty(): return ""
+	var data = ""
+	for key in RECORD_KEYS:
+		if not splits.best.has(key):
+			data += "0".repeat(24)
+			continue
+		for seconds in splits.best[key]:
+			data += "%06d" % clampi(roundi(seconds*1000),1,119999)
+	return data
+
+func unpack_records(data):
+	if typeof(data)!=TYPE_STRING or data.length()!=72: return {}
+	var records = {}
+	for slot in 3:
+		var block = data.substr(slot*24,24)
+		if block=="0".repeat(24): continue
+		var values = []
+		for i in 4:
+			var field = block.substr(i*6,6)
+			var ms = int(field)
+			if ms<1 or ms>=120000 or field!="%06d" % ms: return {}
+			values.append(ms/1000.)
+		records[RECORD_KEYS[slot]] = values
+	return records
+
 func profile_code():
-	var body = "FB1-%d-" % finishes
+	var records = pack_records()
+	var body = ("FB1-" if records.is_empty() else "FB2-") + str(finishes) + "-"
 	for rank in ranks:
 		body += "%02d" % rank
 	body += "-%d" % int(awakened)
+	if not records.is_empty(): body += "-" + records
 	return body + "-%04d" % (body.hash() % 10000)
 
 func empty_profile():
@@ -58,10 +89,15 @@ func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
 	var parts = code.split("-")
-	if parts.size()!=5 or parts[0]!="FB1" or parts[1].length()>9 or parts[2].length()!=10: return false
+	var records = {}
+	if parts.size()==6 and parts[0]=="FB2":
+		records = unpack_records(parts[4])
+		if records.is_empty(): return false
+	elif parts.size()!=5 or parts[0]!="FB1": return false
+	if parts[1].length()>9 or parts[2].length()!=10: return false
 	if not parts[1].is_valid_int() or not parts[2].is_valid_int() or parts[3] not in ["0","1"]: return false
 	var count = int(parts[1])
-	if count < 1: return false
+	if count < 1 or records.size()>count or not splits.best.is_empty(): return false
 	var values = []
 	var spent = 0
 	for i in 5:
@@ -71,10 +107,12 @@ func import_code(raw):
 		spent += value
 	if spent > count: return false
 	var prior = ranks
+	splits.best = records
 	finishes = count
 	ranks = values
 	awakened = parts[3]=="1"
 	if profile_code()!=code or not save_training():
+		splits.best = {}
 		finishes = 0
 		ranks = prior
 		awakened = false
@@ -107,7 +145,7 @@ func open_profile():
 	entry.text = "" if entry.editable else profile_code()
 	restore.visible = entry.editable
 	copy.visible = not entry.editable
-	notice.text = "Paste a code before your first race." if entry.editable else "Save this code for a fresh install. Replays stay on this device."
+	notice.text = "Paste a code before your first race." if entry.editable else "Copy your profile and best times. Replays stay in this install."
 	overlay.show()
 
 func apply_code():
@@ -115,7 +153,7 @@ func apply_code():
 		notice.text = "Could not restore. Check the code or available storage."
 		return
 	open_profile()
-	notice.text = "Restored %d finishes and %d unspent points." % [finishes,points()]
+	notice.text = "Restored %d finishes, %d points and %d records." % [finishes,points(),splits.best.size()]
 
 func setup_profile(hud):
 	hud.add_child(transfer)
@@ -157,8 +195,8 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "FB1-…"
-	entry.max_length = 40
+	entry.placeholder_text = "Paste FB1 or FB2 code"
+	entry.max_length = 128
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
 	var row = HBoxContainer.new()
@@ -201,6 +239,9 @@ func load_snapshot(path):
 	if spent > count: return false
 	var flag = cfg.get_value("trial","awakened",false)
 	if typeof(flag)!=TYPE_BOOL: return false
+	# Restore missing records from the atomic profile snapshot.
+	var records = unpack_records(cfg.get_value("trial","records",""))
+	splits.best.merge(records,false)
 	awakened = awakened or flag
 	finishes = count
 	ranks = values
@@ -208,6 +249,7 @@ func load_snapshot(path):
 
 func save_training():
 	var cfg = ConfigFile.new()
+	cfg.set_value("trial","records",pack_records())
 	cfg.set_value("trial","finishes",finishes)
 	cfg.set_value("trial","ranks",ranks)
 	cfg.set_value("trial","awakened",awakened)
@@ -633,7 +675,12 @@ func _ready():
 		running = false
 		finishes = 12
 		ranks = [1,2,3,0,4]
+		var expected_records = pack_records()
 		var code = profile_code()
+		assert(code.begins_with("FB2-") and code.length()<=entry.max_length)
+		splits.best.clear()
+		assert(unpack_records("000000"+expected_records.substr(6)).is_empty())
+		assert(unpack_records("120000"+expected_records.substr(6)).is_empty())
 		frames.clear()
 		memory_frames.clear()
 		finishes = 0
@@ -642,6 +689,10 @@ func _ready():
 		assert(not import_code(code+"9") and empty_profile())
 		assert(import_code(code) and points()==2 and awakened and not course.disabled)
 		assert(not import_code(code))
+		assert(pack_records()==expected_records)
+		splits.best.clear()
+		assert(read_training() and pack_records()==expected_records)
+		print("PASS: three course records transferred, invalid splits rejected and snapshot restored")
 		awakened = false
 		assert(read_training() and awakened and profile_code()==code)
 		assert(memory_button.visible and memory_frames.is_empty())
