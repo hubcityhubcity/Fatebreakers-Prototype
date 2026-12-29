@@ -35,6 +35,8 @@ var choices = []
 var profile_path = "user://training.cfg"
 
 # Offline debug saves only. The check digits detect typos, not cheating.
+var rebuild = preload("res://rebuild.gd").new()
+var edit_stats = Button.new()
 var transfer = Button.new()
 var overlay = ColorRect.new()
 var entry = LineEdit.new()
@@ -82,7 +84,24 @@ func import_code(raw):
 	show_clips()
 	return true
 
+func edit_training():
+	if running or cursor>=0 or overlay.visible or finishes<1: return
+	rebuild.begin(ranks,mini(finishes,CAP*5))
+
+func commit_training(values):
+	if not rebuild.visible or running or cursor>=0 or overlay.visible: return
+	if values.size()!=5 or not values.all(func(v): return typeof(v)==TYPE_INT and v>=0 and v<=CAP): return
+	var prior = ranks
+	ranks = values.duplicate()
+	if points()<0 or not save_training():
+		ranks = prior
+		rebuild.status.text = "Could not save. Your previous training is unchanged."
+		return
+	refresh_training()
+	rebuild.hide()
+
 func open_profile():
+	if rebuild.visible: return
 	if running or cursor>=0: return
 	entry.editable = empty_profile()
 	entry.text = "" if entry.editable else profile_code()
@@ -101,13 +120,26 @@ func apply_code():
 func setup_profile(hud):
 	hud.add_child(transfer)
 	transfer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	transfer.offset_left = -426
+	transfer.offset_left = -232
 	transfer.offset_right = -56
 	transfer.offset_top = 150
 	transfer.offset_bottom = 238
-	transfer.text = "TRANSFER PROFILE"
+	transfer.text = "TRANSFER"
 	transfer.add_theme_font_size_override("font_size",22)
 	transfer.pressed.connect(open_profile)
+	hud.add_child(edit_stats)
+	edit_stats.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	edit_stats.offset_left = -426
+	edit_stats.offset_right = -242
+	edit_stats.offset_top = 150
+	edit_stats.offset_bottom = 238
+	edit_stats.text = "REBUILD"
+	edit_stats.add_theme_font_size_override("font_size",22)
+	edit_stats.pressed.connect(edit_training)
+	edit_stats.disabled = finishes<1
+	hud.add_child(rebuild)
+	rebuild.build(SKILLS,EFFECTS,CAP)
+	rebuild.submitted.connect(commit_training)
 	hud.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.color = Color("120c28fa")
@@ -188,7 +220,7 @@ func save_training():
 	return true
 
 func train(index):
-	if overlay.visible: return
+	if overlay.visible or rebuild.visible: return
 	if running or cursor >= 0 or points() <= 0 or ranks[index] >= CAP: return
 	ranks[index] += 1
 	if not save_training():
@@ -294,6 +326,8 @@ func setup_course(hud):
 	show_course()
 
 func show_course():
+	edit_stats.disabled = finishes<1
+	edit_stats.show()
 	transfer.show()
 	course.show()
 	place_gates(wind_start())
@@ -303,7 +337,7 @@ func show_course():
 	if course.disabled: course.text = "02   /   FINISH 01 TO UNLOCK"
 
 func switch_course():
-	if overlay.visible: return
+	if overlay.visible or rebuild.visible: return
 	if running or cursor >= 0 or finishes < 1: return
 	if storm and not sky and finishes>=SKY_UNLOCK:
 		sky = true
@@ -625,6 +659,27 @@ func _ready():
 		assert(not cinematic.visible and title.visible and camera.fov==75.)
 		print("PASS: 150 preview frames, camera framing, UI reset and profile isolation")
 		print("PASS: profile round trip, bad code, overwrite protection, awakening persistence")
+		edit_training()
+		rebuild.adjust(0,-1)
+		press()
+		assert(not running and saved==profile_code())
+		rebuild.reset()
+		assert(rebuild.draft==ranks)
+		rebuild.hide()
+		assert(saved==profile_code())
+		edit_training()
+		for i in 5:
+			for j in 12: rebuild.adjust(i,-1)
+		for i in 15: rebuild.adjust(4,1)
+		for i in 5: rebuild.adjust(3,1)
+		assert(rebuild.draft==[0,0,0,2,10] and rebuild.free_points()==0)
+		commit_training([10,10,0,0,0])
+		assert(saved==profile_code() and rebuild.visible)
+		rebuild.submit()
+		assert(not rebuild.visible and points()==0 and awakened and finishes==12)
+		ranks.fill(0)
+		assert(read_training() and ranks==[0,0,0,2,10])
+		print("PASS: rebuild cancel, reset, lockout, budget, rank cap and saved redistribution")
 		for suffix in ["",".bak"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+suffix))
 		for slot in ["finish","awakening"]:
@@ -696,7 +751,7 @@ func setup_clips(hud):
 	show_clips()
 
 func toggle_replay(memory = false):
-	if overlay.visible: return
+	if overlay.visible or rebuild.visible: return
 	if running: return
 	if cursor < 0:
 		playing = memory_frames if memory else frames
@@ -708,6 +763,7 @@ func toggle_replay(memory = false):
 				playing.append([[300.,314.,310.,305.,297.,293.],2.5-float(tick)/ticks,"PREVIEW",0])
 		if playing.is_empty(): return
 		course.hide()
+		edit_stats.hide()
 		transfer.hide()
 		playback_wind = playing[0][3] if playing[0].size()==4 else 0
 		place_gates(playback_wind)
@@ -733,7 +789,7 @@ func toggle_replay(memory = false):
 
 
 func press():
-	if overlay.visible: return
+	if overlay.visible or rebuild.visible: return
 	if cursor >= 0: return
 	if running:
 		if not used and reveal<=0 and dist[0]<400:
@@ -743,6 +799,7 @@ func press():
 			action.disabled = true
 		return
 	course.hide()
+	edit_stats.hide()
 	transfer.hide()
 	splits.reset()
 	race_time = 0.0
