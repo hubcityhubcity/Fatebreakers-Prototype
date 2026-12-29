@@ -845,6 +845,30 @@ func _ready():
 		print("PASS: scenery lane clearance, camera rays and triangle budget ",district_triangles)
 		render_race(sample,0.)
 		print("PASS: six lanes inside camera frustum at all 401 course samples")
+		for center in [46.,168.,268.,344.]:
+			for neighbor in [2,3]:
+				var last_camera
+				for step_index in 121:
+					var field = [center,center-8.,center-9.,center+9.,center+7.,center-6.]
+					field[neighbor] = center-6.+.1*step_index
+					render_race(field,0.)
+					if last_camera!=null:
+						assert(camera.position.distance_to(last_camera)<.85)
+					last_camera = camera.position
+					if step_index==0 or step_index==120: assert(camera.fov==75.)
+					if step_index==60: assert(camera.fov==54.)
+					for subject in [0,neighbor]:
+						if subject==neighbor and absf(field[neighbor]-center)>2.5: continue
+						var body = fighters[subject].position
+						var uv = camera.unproject_position(body)/get_viewport().get_visible_rect().size
+						assert(uv.x>.1 and uv.x<.9 and uv.y>.24 and uv.y<.76)
+						for ledge in ledge_bounds:
+							if absf(ledge.get_center().z+center)<18.:
+								assert(ledge.intersects_segment(camera.position,body)==null)
+		for gate in [140.,200.,240.,300.,310.,370.,400.]:
+			render_race([gate,gate-7.,gate+.1,gate-1.,gate+6.,gate-3.],0.)
+			assert(camera.fov==75.)
+		print("PASS: adjacent rivals, framing, continuous crossovers and wide gate views")
 		var previous = []
 		var bank_min = 0.
 		var bank_max = 0.
@@ -1809,7 +1833,10 @@ func guide():
 		coach.text = "Overdrive spent. Finish to earn a training point." if finishes==0 else ""
 	elif storm and dist[0]<wind_start()+60:
 		var hazard = "current" if tide else "headwind"
+		var gap := ceili(wind_start()-dist[0])
 		coach.text = "Save your boost for the %s at %d m." % [hazard,wind_start()]
+		if gap>0 and gap<=20:
+			coach.text = "%s in %d m   •   Wait to tap" % [hazard.capitalize(),gap]
 		if wind_at(dist[0]): coach.text = "Tap now to break through the %s." % hazard
 	else:
 		coach.text = "One boost    /    %.1f seconds\nTap Crimson Overdrive when you’re ready." % charge.max_value
@@ -1928,6 +1955,43 @@ func mantle_state():
 	if not awakened: return 0
 	return 3 if (running and (surge or boost>0)) else 1
 
+# Each pass has a clear lead-in and exit away from gates and stage changes.
+# Use only recorded distances. Blending both adjacent lanes prevents cuts
+# when two opponents exchange places in a replay or a live race.
+const SHOTS = [Vector2(20,74),Vector2(150,188),Vector2(250,286),Vector2(325,364)]
+const SHOT_ANGLES = [2.16,1.18,1.94,2.04]
+const SHOT_HEIGHTS = [4.9,7.5,5.7,5.4]
+
+func track_field(positions):
+	var meter: float = positions[0]
+	var stage := clampi(int(meter/100.),0,3)
+	var window: Vector2 = SHOTS[stage]
+	var weight := smoothstep(window.x,window.x+12.,meter)*(1.-smoothstep(window.y-12.,window.y,meter))
+	var side_view := smoothstep(285.,316.,meter)
+	var finish_view := smoothstep(370.,399.,meter)
+	var azimuth := .91+.18*sin(meter*.042)+.68*side_view+.65*finish_view
+	var radius := 14.-1.5*side_view
+	var height := 9.8+1.8*finish_view
+	var focus: Vector3 = point(meter+1.6)+Vector3.UP*1.45
+	var anchor: Vector3 = point(meter)
+	if weight>0.:
+		var left := 1.-smoothstep(.65,5.5,absf(positions[2]-meter))
+		var right := 1.-smoothstep(.65,5.5,absf(positions[3]-meter))
+		# A packed field needs a wider composition than a breakaway pair.
+		var spread := maxf(absf(positions[1]-meter),maxf(absf(positions[4]-meter),absf(positions[5]-meter)))
+		weight *= maxf(left,right)*smoothstep(.5,4.,spread)
+		var player: Vector3 = fighters[0].position
+		var toward: Vector3 = (fighters[2].position-player)*left+(fighters[3].position-player)*right
+		var pair := player+toward*(.38/maxf(1.,left+right))
+		anchor = anchor.lerp(pair,weight)
+		focus = focus.lerp(pair+Vector3.UP*.25+Vector3.FORWARD*.4,weight)
+		azimuth = lerpf(azimuth,SHOT_ANGLES[stage],weight)
+		height = lerpf(height,SHOT_HEIGHTS[stage],weight)
+		radius = lerpf(radius,9.6,weight)
+	camera.position = anchor+Vector3(sin(azimuth)*radius,height,cos(azimuth)*radius)
+	camera.look_at(focus)
+	camera.fov = lerpf(75.,54.,weight)
+
 func render_race(positions = dist, remaining = reveal, look = -1):
 	for i in 6:
 		var f = fighters[i]
@@ -1937,17 +2001,7 @@ func render_race(positions = dist, remaining = reveal, look = -1):
 	fighters[0].pose_mantle(positions[0],remaining,look>0,look==3)
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
 	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
-	var p = point(positions[0])
-	# Wide three-quarter tracking into a lateral flight pass and front finish.
-	# Position is distance-driven so a replay seek needs no camera history.
-	var meter: float = positions[0]
-	var side_view := smoothstep(285.,316.,meter)
-	var finish_view := smoothstep(370.,399.,meter)
-	var azimuth := .91+.18*sin(meter*.042)+.68*side_view+.65*finish_view
-	var radius := 14.-1.5*side_view
-	camera.position = p+Vector3(sin(azimuth)*radius,9.8+1.8*finish_view,cos(azimuth)*radius)
-	camera.look_at(point(meter+1.6)+Vector3.UP*1.45)
-	camera.fov = 75.
+	track_field(positions)
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0
