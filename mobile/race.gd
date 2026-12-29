@@ -266,6 +266,7 @@ func place_gates(start):
 
 var course = Button.new()
 var gates = Node3D.new()
+var splits = preload("res://splits.gd").new()
 var race_time = 0.0
 var player_time = 0.0
 
@@ -309,6 +310,7 @@ func switch_course():
 	else:
 		storm = not storm
 		sky = false
+	splits.reset()
 	show_course()
 	title.text = "02    /    HEADWIND\n140–200 m   •   Overdrive cuts through wind" if storm else "01    /    ASCENSION\nYou are red"
 
@@ -400,6 +402,8 @@ func _ready():
 	course_map.offset_right = -56
 	course_map.offset_top = 34
 	course_map.offset_bottom = 168
+	hud.add_child(splits)
+	splits.setup(test,STAGES)
 	setup_training(hud)
 	setup_course(hud)
 	hud.add_child(title)
@@ -461,6 +465,7 @@ func _ready():
 			advance(.016)
 		assert(results.size()==6 and surge and awakened and not used)
 		assert(points() == 1 and training.visible)
+		assert(splits.visible and splits.best.is_empty() and is_equal_approx(splits.total(splits.times),player_time))
 		var original = results.duplicate()
 		var seen = false
 		toggle_replay()
@@ -552,6 +557,9 @@ func _ready():
 		assert(storm and not wind_at(139.99) and wind_at(140) and not wind_at(200))
 		var early = time_trial(0)
 		var timed = time_trial(140)
+		assert(splits.best.has("140") and splits.best.has("0"))
+		assert(is_equal_approx(splits.total(splits.best["140"]),timed[1]))
+		assert(splits.activation>=140 and splits.activation<141)
 		assert(early[0]>1 and timed[0]==1 and timed[1]<early[1])
 		print("PASS: early vs timed [place,seconds] ",early," ",timed)
 		switch_course()
@@ -577,6 +585,10 @@ func _ready():
 		assert(course_map.wind_start==310 and gates.visible)
 		toggle_replay()
 		assert(not gates.visible and not storm)
+		splits.reload()
+		assert(splits.best.size()==3 and not splits.visible)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(splits.path))
+		print("PASS: interpolated checkpoints, surge exclusion, activation and three saved records")
 		print("PASS: Skybreak threshold, wind bounds, timing and saved gate replay")
 		press()
 		dist[0] = 399.92
@@ -699,6 +711,7 @@ func toggle_replay(memory = false):
 		transfer.hide()
 		playback_wind = playing[0][3] if playing[0].size()==4 else 0
 		place_gates(playback_wind)
+		splits.hide()
 		previous_title = title.text
 		cursor = 0
 		training.hide()
@@ -714,6 +727,7 @@ func toggle_replay(memory = false):
 		action.show()
 		show_clips()
 		show_course()
+		splits.visible = splits.times.size()==4
 		title.text = previous_title
 		render_race()
 
@@ -723,12 +737,14 @@ func press():
 	if cursor >= 0: return
 	if running:
 		if not used and reveal<=0 and dist[0]<400:
+			splits.activation = dist[0]
 			used = true
 			boost = 5.0 + ranks[4]*.2
 			action.disabled = true
 		return
 	course.hide()
 	transfer.hide()
+	splits.reset()
 	race_time = 0.0
 	player_time = 0.0
 	training.hide()
@@ -762,6 +778,7 @@ func step(dt):
 			if surge: speed *= 1.45
 		var before = dist[i]
 		dist[i] = minf(400,before+speed*dt)
+		if i==0: splits.track(before,dist[i],speed,race_time)
 		if dist[i]>=400:
 			var elapsed = (400.-before)/speed
 			crossings.append([elapsed,i])
@@ -793,6 +810,7 @@ func step(dt):
 		if not used: action.text = "PIERCE HEADWIND" if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
 	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
 	if results.size()==6:
+		splits.finish(wind_start(),surge)
 		finishes += 1
 		training.show()
 		refresh_training()
