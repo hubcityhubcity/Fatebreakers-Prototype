@@ -41,4 +41,28 @@ func check():
 		await tap(exit_pos)
 		assert(game.cursor==-1 and not game.clean_view.visible)
 		print("PASS: clean preview loop and touch return at ",width)
+		game.finishes = 39
+		await tap(game.course.get_global_rect().get_center())
+		await process_frame
+		assert(game.selector.visible and game.cards[3].disabled)
+		assert("Finish 1 more race" in game.cards[3].text)
+		await tap(game.cards[3].get_global_rect().get_center())
+		assert(game.selector.visible and not game.tide)
+		await tap(game.dismiss.get_global_rect().get_center())
+		assert(not game.selector.visible)
+		game.finishes = 40
+		game.splits.best["240"] = [13.,13.,13.,13.]
+		var before = game.profile_code()
+		for i in [3,1,2,0]:
+			await tap(game.course.get_global_rect().get_center())
+			await process_frame
+			assert(game.selector.visible and "1.000 s to gold" in game.cards[3].text)
+			var card = game.cards[i]
+			var rect = card.get_global_rect()
+			assert(rect.position.x>=40 and rect.end.x<=width-40)
+			assert(rect.end.y<=game.dismiss.global_position.y and game.dismiss.get_global_rect().end.y<=700)
+			await tap(rect.get_center())
+			assert(not game.selector.visible and game.selected_trial()==i)
+		assert(game.profile_code()==before)
+		print("PASS: locked tap, cancel, gold gap and direct course selection at ",width)
 	quit()
