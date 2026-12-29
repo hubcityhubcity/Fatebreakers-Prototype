@@ -22,7 +22,7 @@ func _draw():
 		draw_string(font,Vector2(x,25),stages[stage],HORIZONTAL_ALIGNMENT_CENTER,104,18,tint if active else Color("b5b3d2"))
 		draw_rect(Rect2(x+1,34,102,active_thickness(active)),tint)
 	if wind_start > 0:
-		draw_rect(Rect2(20+wind_start*1.04,41,62.4,85),Color("ff813c40"))
+		draw_rect(Rect2(20+wind_start*1.04,41,62.4,85),Color("54ffaf55" if wind_start==240 else "ff813c40"))
 	for i in range(5,-1,-1):
 		var y = 49+i*14
 		draw_line(Vector2(20,y),Vector2(436,y),Color("534e70"),1)
