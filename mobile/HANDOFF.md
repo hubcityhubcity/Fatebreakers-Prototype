@@ -73,3 +73,9 @@ Four interpolated stage times vs prior fastest complete race per trial. Activati
 Fatebreakers-0.12-debug.apk SHA256 f0f707b2da8bc86893c1d047161033dda35f592f82f8b7197ad65e07d88601c6. Separate trial12 after signing key reset. Reuse private debug key when available. Restore FB1 before racing. Clips and records stay local.
 
 Rebuild lets players redistribute earned points between races. 15 headless PASS groups including cancel, reset, budget, cap and save. Tested 0.11 profile import, 1280 and 1560 wide layout bounds, changed Willpower, cold restart, retained awakening and 6s boost. APK v2/v3 signatures, alignment, archive, scripts, ARM64 and landscape launcher verified. No rendered or phone test. Next check device touch and framing, preserve records across installs and expand progression.
+
+## Android 0.13 | 2026-12-28
+
+Fatebreakers-0.13-debug.apk SHA256 60ee33768e0fe4a360613df6fa26b8b79f47d039dd721aa5f9e1d5075a2f0b07. Separate trial13 after signing key reset. Reuse key if available. Before first race import FB1 (no times) or FB2 (three fixed slots, four millisecond splits each). Clips stay local. Profile snapshots now back up records. FB1 still generated without records.
+
+16 headless PASS groups. Additional 0.12 FB1 import, single late wind record FB2 UI round trip, tamper rejection and cold restart passed. APK v2/v3 signatures, alignment, archive, assets, ARM64 and landscape launcher verified. No phone test. Next prioritize touch and rendered QA, replay controls and earned progression.
