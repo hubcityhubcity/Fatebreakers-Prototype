@@ -513,6 +513,7 @@ func _ready():
 	add_child(halo)
 	add_child(cinematic)
 	cinematic.build(hud)
+	setup_transport(hud)
 	setup_clips(hud)
 	setup_profile(hud)
 	render_race()
@@ -557,6 +558,26 @@ func _ready():
 		advance(.016)
 		toggle_replay()
 		assert(cursor == -1 and action.visible and results == original)
+		toggle_replay()
+		pause_button.pressed.emit()
+		moment_button.pressed.emit()
+		var held = cursor
+		assert(cinematic.visible and frozen and held>1)
+		for tick in 60: advance(.016)
+		assert(cursor==held)
+		skip_clip(-2)
+		assert(cursor==maxi(1,held-120) and not cinematic.visible)
+		skip_clip(-100)
+		assert(cursor==1)
+		speed_button.pressed.emit()
+		pause_button.pressed.emit()
+		for tick in 60: advance(.016)
+		assert(cursor==31)
+		skip_clip(100)
+		assert(cursor==frames.size() and frozen)
+		toggle_replay()
+		assert(not transport.visible and not playhead.visible and points()==1)
+		print("PASS: replay pause, awakening jump, seek boundaries, half speed and exit")
 		print("PASS: full awakening replay, input isolation and early exit")
 		press()
 		press()
@@ -571,6 +592,7 @@ func _ready():
 		assert(memory_frames.any(func(f): return f[1]>0))
 		var restored_title = title.text
 		toggle_replay(true)
+		assert(not frozen and not slow)
 		assert(cursor==0 and playing.size()==memory_frames.size())
 		while cursor>=0: advance(.016)
 		assert(title.text==restored_title and points()==2 and not surge)
@@ -801,6 +823,76 @@ func setup_clips(hud):
 		memory_frames = load_clip("awakening")
 	show_clips()
 
+var transport = HBoxContainer.new()
+var pause_button = Button.new()
+var speed_button = Button.new()
+var moment_button = Button.new()
+var playhead = ProgressBar.new()
+var frozen = false
+var slow = false
+var hold_tick = false
+var moment = -1
+
+func setup_transport(hud):
+	hud.add_child(transport)
+	transport.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	transport.offset_left = 452
+	transport.offset_right = -56
+	transport.offset_top = -150
+	transport.offset_bottom = -50
+	transport.add_theme_constant_override("separation",8)
+	var back = Button.new()
+	var ahead = Button.new()
+	for b in [back,pause_button,ahead,speed_button,moment_button]:
+		transport.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size",23)
+	back.text = "−2 s"
+	ahead.text = "+2 s"
+	moment_button.text = "AWAKEN"
+	back.pressed.connect(skip_clip.bind(-2))
+	ahead.pressed.connect(skip_clip.bind(2))
+	pause_button.pressed.connect(toggle_pause)
+	speed_button.pressed.connect(toggle_speed)
+	moment_button.pressed.connect(jump_moment)
+	hud.add_child(playhead)
+	playhead.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	playhead.offset_left = 56
+	playhead.offset_right = -56
+	playhead.offset_top = -171
+	playhead.offset_bottom = -159
+	playhead.show_percentage = false
+	transport.hide()
+	playhead.hide()
+
+func toggle_pause():
+	if cursor<0: return
+	frozen = not frozen
+	pause_button.text = "PLAY" if frozen else "PAUSE"
+
+func toggle_speed():
+	if cursor<0: return
+	slow = not slow
+	hold_tick = false
+	speed_button.text = "0.5×" if slow else "1×"
+
+func skip_clip(seconds):
+	if cursor<0: return
+	var index = maxi(0,cursor-1)+seconds*Engine.physics_ticks_per_second
+	display_clip(clampi(index,0,playing.size()-1))
+	if cursor==playing.size() and not frozen: toggle_pause()
+
+func jump_moment():
+	if cursor>=0 and moment>=0: display_clip(moment)
+
+func display_clip(index):
+	var frame = playing[index]
+	title.text = "REPLAY    /    " + frame[2]
+	render_race(frame[0],frame[1])
+	cursor = index+1
+	playhead.value = cursor
+	hold_tick = slow
+
 func toggle_replay(memory = false):
 	if overlay.visible or rebuild.visible: return
 	if running: return
@@ -826,8 +918,21 @@ func toggle_replay(memory = false):
 		memory_button.hide()
 		replay.show()
 		replay.text = "EXIT REPLAY"
+		frozen = false
+		slow = false
+		hold_tick = false
+		moment = playing.find_custom(func(sample): return sample[1]>0)
+		moment_button.visible = moment>=0
+		pause_button.text = "PAUSE"
+		speed_button.text = "1×"
+		playhead.max_value = playing.size()
+		playhead.value = 0
+		transport.show()
+		playhead.show()
 	else:
 		cursor = -1
+		transport.hide()
+		playhead.hide()
 		previewing = false
 		playing = []
 		training.show()
@@ -956,13 +1061,14 @@ func render_race(positions = dist, remaining = reveal):
 # Store only the closing stretch. Playback never touches simulation or saves.
 func advance(dt):
 	if cursor >= 0:
+		if frozen: return
+		if hold_tick:
+			hold_tick = false
+			return
 		if cursor == playing.size():
 			toggle_replay()
 			return
-		var frame = playing[cursor]
-		title.text = "REPLAY    /    " + frame[2]
-		render_race(frame[0],frame[1])
-		cursor += 1
+		display_clip(cursor)
 		return
 	if running:
 		step(dt)
