@@ -103,3 +103,9 @@ Gold targets 60/56/52 seconds from per-stage milliseconds. Each ranked best earn
 Fatebreakers-0.17-debug.apk SHA256 13ed2faecdaf5ba89335662909375cf5a6ba7d4b60c31b22dba596e0164330a5. Separate trial17 after key reset. Restore FB1/FB2 before first race. Only FB2 includes records. Clips remain local.
 
 Live elapsed clock, gold countdown and cumulative best comparison at each 100 m. Surge and replay hide it. Record replacement now uses per-stage milliseconds matching FB2 and gold. 22 headless PASS groups, simulated replay touch at three widths, Skybreak layout/clock checks at 1280 and 1560, signature v2/v3, zip alignment, archive, scripts, ARM64 and landscape launcher passed. No phone rendering or performance check. Next expand course variety and device QA.
+
+## Android 0.18 | 2026-12-29
+
+Fatebreakers-0.18-debug.apk SHA256 0609c4987cfa2a65ba136dfa0db66cddf53eadb36286f5d66a1678e051010a85. Separate trial18 after key reset. Import FB1/FB2/FB3 before racing. Fourth record activates FB3. Clips local.
+
+Undertow after 40 finishes, green swim current 240–300 m halves speed outside boost. Gold 51 s. Rank 8 early fifth 60.464 vs timed first 51.847. 23 headless PASS groups, simulated replay touch at three widths, 0.17 FB2 to four ribbons, cold restart, two layout widths, v2/v3 signatures, archive, alignment, launcher, landscape and ARM64 passed. Device rendering and performance still unverified. Next focus course selection and device QA.
