@@ -514,7 +514,24 @@ func setup_selector(hud):
 		card.add_theme_color_override("font_disabled_color",Color("b6b0cc"))
 		card.pressed.connect(choose_trial.bind(i))
 		cards.append(card)
-	panel.add_child(dismiss)
+	var row = HBoxContainer.new()
+	panel.add_child(row)
+	row.add_theme_constant_override("separation",16)
+	for b in [dismiss,graphics_button]:
+		row.add_child(b)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	graphics_button.text = "GRAPHICS TEST"
+	graphics_button.add_theme_font_size_override("font_size",25)
+	graphics_button.pressed.connect(start_graphics)
+	hud.add_child(diagnostics)
+	diagnostics.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	diagnostics.offset_left = 235
+	diagnostics.offset_top = -148
+	diagnostics.offset_bottom = -50
+	diagnostics.add_theme_font_size_override("font_size",27)
+	diagnostics.add_theme_constant_override("outline_size",7)
+	diagnostics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diagnostics.hide()
 	dismiss.custom_minimum_size.y = 96
 	dismiss.add_theme_font_size_override("font_size",25)
 	dismiss.text = "BACK"
@@ -1252,12 +1269,75 @@ func display_clip(index):
 	playhead.value = cursor
 	hold_tick = slow
 
-func toggle_replay(memory = false):
+var graphics_button = Button.new()
+var diagnostics = Label.new()
+var measuring = false
+var sample_start = -1
+var last_sample = 0
+var sample_count = 0
+var stalls = 0
+var worst_ms = 0.
+var report_ready = false
+
+func start_graphics():
+	if not selector.visible or running or cursor>=0: return
+	selector.hide()
+	measuring = true
+	report_ready = false
+	sample_start = -1
+	sample_count = 0
+	stalls = 0
+	worst_ms = 0.
+	toggle_replay(false,true)
+	transport.hide()
+	playhead.hide()
+	clean_button.hide()
+	diagnostics.text = "GRAPHICS TEST    /    Preparing"
+	diagnostics.show()
+	render_sample(0.)
+
+func render_sample(seconds):
+	# Four three-second passes and a 2.5 s transformation at the flight gate.
+	var remaining = 0.
+	var d = seconds*100./3.
+	var look = 0
+	if seconds>=9.:
+		d = 300.+maxf(seconds-11.5,0.)*100./3.
+		remaining = maxf(0.,11.5-seconds)
+		look = 3
+	var lanes = [d]
+	for offset in [3.,-2.,5.,1.,-4.]:
+		lanes.append(clampf(d+offset,0.,400.))
+	title.text = "GRAPHICS TEST    /    "+STAGES[mini(3,int(d/100))]
+	render_race(lanes,remaining,look)
+
+func measure_frame(now):
+	if report_ready: return
+	if sample_start<0:
+		sample_start = now
+		last_sample = now
+		return
+	var ms = (now-last_sample)/1000.
+	if ms<=0: return
+	last_sample = now
+	sample_count += 1
+	worst_ms = maxf(worst_ms,ms)
+	if ms>50.: stalls += 1
+	var elapsed = (now-sample_start)/1000000.
+	report_ready = elapsed>=14.5
+	render_sample(minf(elapsed,14.5))
+	var size = DisplayServer.window_get_size()
+	diagnostics.text = "%s    /    %d × %d    /    %.1f FPS average\n%.1f ms longest frame    /    %d over 50 ms" % ["COMPLETE" if report_ready else "TESTING",size.x,size.y,sample_count/elapsed,worst_ms,stalls]
+
+func _process(_dt):
+	if measuring and not report_ready: measure_frame(Time.get_ticks_usec())
+
+func toggle_replay(memory = false, demo = false):
 	if selector.visible or overlay.visible or rebuild.visible: return
 	if running: return
 	if cursor < 0:
 		playing = memory_frames if memory else frames
-		previewing = memory and awakened and memory_frames.is_empty()
+		previewing = demo or (memory and awakened and memory_frames.is_empty())
 		if previewing:
 			playing = []
 			var ticks = Engine.physics_ticks_per_second
@@ -1291,6 +1371,8 @@ func toggle_replay(memory = false):
 		playhead.value = 0
 		show_transport(true)
 	else:
+		measuring = false
+		diagnostics.hide()
 		cursor = -1
 		get_tree().quit_on_go_back = true
 		replay.offset_right = 440
@@ -1487,6 +1569,8 @@ func _notification(what):
 	if not is_node_ready(): return
 	if running:
 		pause_trial()
+	elif measuring:
+		toggle_replay()
 	elif cursor>=0:
 		if clean_view.visible: leave_clean_loop()
 		elif not frozen: toggle_pause()
@@ -1671,7 +1755,7 @@ func render_race(positions = dist, remaining = reveal, look = -1):
 
 # Store only the closing stretch. Playback never touches simulation or saves.
 func advance(dt):
-	if pause_screen.visible: return
+	if measuring or pause_screen.visible: return
 	if cursor >= 0:
 		if frozen: return
 		if hold_tick:
