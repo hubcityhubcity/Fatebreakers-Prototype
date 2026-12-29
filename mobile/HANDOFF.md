@@ -109,3 +109,9 @@ Live elapsed clock, gold countdown and cumulative best comparison at each 100 m.
 Fatebreakers-0.18-debug.apk SHA256 0609c4987cfa2a65ba136dfa0db66cddf53eadb36286f5d66a1678e051010a85. Separate trial18 after key reset. Import FB1/FB2/FB3 before racing. Fourth record activates FB3. Clips local.
 
 Undertow after 40 finishes, green swim current 240–300 m halves speed outside boost. Gold 51 s. Rank 8 early fifth 60.464 vs timed first 51.847. 23 headless PASS groups, simulated replay touch at three widths, 0.17 FB2 to four ribbons, cold restart, two layout widths, v2/v3 signatures, archive, alignment, launcher, landscape and ARM64 passed. Device rendering and performance still unverified. Next focus course selection and device QA.
+
+## Android 0.19 | 2026-12-29
+
+Fatebreakers-0.19-debug.apk SHA256 c6ed2927e23daae24ce6f0419d4d334ad7a4fc9e72788079a1f6a0b15240eeee. Separate trial19 after key reset. Restore FB1/FB2/FB3 before first race. Replays remain local.
+
+Choose Trial opens four cards with hazards, gold times, unlock progress, personal records and gap to gold. Direct selection replaces cycling. 24 headless PASS groups plus six simulated replay and selector touch groups at 1280, 1560 and 1600 wide. APK v2/v3, alignment, archive, scripts, ARM64 and landscape launcher verified. No phone rendering or device performance test. Next prioritize device QA and improving the first race experience.
