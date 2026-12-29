@@ -85,3 +85,9 @@ Fatebreakers-0.13-debug.apk SHA256 60ee33768e0fe4a360613df6fa26b8b79f47d039dd721
 Fatebreakers-0.14-debug.apk SHA256 e17a4a20951128968125aa6971ee5a970761319cfd0d7b121ee553310c076d31. Separate trial14 after key reset. Reuse private signing key when available. FB1/FB2 restore before racing. Clips remain local.
 
 Replay controls for pause, ±2 seconds, half speed, jump to first awakening frame and progress. 17 headless PASS groups. Simulated screen touches on preview at 1280x720 and 1560x720 passed for pause, forward, awaken, speed and exit. APK v2/v3, alignment, archive, launcher, ARM64 and landscape verified. Physical rendering and performance untested. Next consider a clean capture mode for screen recording, device QA and progression.
+
+## Android 0.15 | 2026-12-28
+
+Fatebreakers-0.15-debug.apk SHA256 43bd9af1a2f4484b01104f3faab337423b76eeb92bf50893c79cd7227fa8d93a. Separate trial15 after debug key reset. Reuse key if available. FB1/FB2 before first race. Clips stay local.
+
+Clean Loop restarts the replay at selected speed and hides controls, map and race text. Tap anywhere to pause and return. Requires phone screen recorder for video. 19 headless PASS groups plus godot --headless --script replay_touch_test.gd at 1280, 1560 and 1600 wide. APK signatures, alignment, archive, ARM64, launcher and landscape verified. Rendering, recording and performance on device untested. Next prioritize earned progression and device QA.
