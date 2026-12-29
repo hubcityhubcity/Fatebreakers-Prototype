@@ -200,3 +200,14 @@ William's Dec 29 Galaxy S21 FE screenshot evidence at 2340×1080. Columns are pr
 Next bounded milestone is richer terrain. Continue directed terrain and rivalry shots with readable timing, occasional rear only. Preserve cosmetic proportions and movement personality, subtle training physique, independent growth, dramatic power motion, exertion cues and readable environmental responses.
 
 Design record only. Numbered alternate Earth per server, forgotten resets, hidden survivors, mysterious power and trial origins. Reality-specific probabilistic, finite and one-of-one scarcity, quantities TBD. Superseding older failure note, failed rebirth keeps incarnation and gear with retry cooldown. Sacrifice only on success. Mentors require two rebirths and gain prestige only. First-rebirth graduates choose once from three bounded nonstacking nontransferable boosts with equivalent independent path and anti-farming limits.
+
+## Android 0.29 | 2026-12-29
+
+[Fatebreakers-0.29-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-4b1b4cf8a8908191a1ec27ae27bbeadc_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-4b1b4cf8a8908191a1ec27ae27bbeadc_ff42dff4b4d081919d9fd54f2d291234
+SHA256 6dc61305dfedc3639cd0e1d32e05ed6ecf871ab4c6b354ca040d11b4a91f3fac
+27739853 bytes. Separate trial29 with fresh debug key. Keep previous install, transfer before racing. Graphics Test safe before import.
+
+Terrain prototype. Four static district meshes with terraced city, amethyst basalt, broken aqueduct and floating islands replace 82 posts and 80 separate boundary tiles. Scene geometry nodes 319 to 161. New meshes have 3156, 3702, 4044 and 2964 triangles. Five warm headless scene creation trials on build host gave median 27.286 ms in 0.28 and 38.482 ms in 0.29. No GPU timing or device results yet. Compare two Galaxy Graphics Tests against the 0.24/0.27 table above. Check sight lines in close races and first-load pacing.
+
+30 race checks including scenery lane limits, camera to racer center rays against near ledges at 401 aligned samples, 15 simulated touch and five recovery tests passed. Godot 4.8 stable, SDK 36. APK signatures v2/v3, alignment, archive, landscape, ARM64, launcher and compiled assets verified. Rules, benchmark, camera and profiles unchanged. Next pass on directed rivalry shots and timing readability. Keep the ten-second charge as its own subsequent gameplay milestone.
