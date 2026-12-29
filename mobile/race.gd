@@ -121,6 +121,7 @@ func import_code(raw):
 	refresh_training()
 	show_course()
 	show_clips()
+	render_race()
 	return true
 
 func edit_training():
@@ -639,6 +640,7 @@ func _ready():
 		add_child(f)
 		f.build(COLORS[i])
 		fighters.append(f)
+		if i==0: f.build_mantle()
 	var hud = CanvasLayer.new()
 	add_child(hud)
 	hud.add_child(course_map)
@@ -739,6 +741,9 @@ func _ready():
 		assert(points() == 1 and training.visible)
 		assert(mastery.visible and ribbons.all(func(r): return not r.visible))
 		assert(splits.visible and splits.best.is_empty() and is_equal_approx(splits.total(splits.times),player_time))
+		assert(runner.mantle.visible and frames.front()[4]==0 and frames.back()[4]==1)
+		assert(frames.any(func(frame): return frame[4]==3))
+		assert(fighters[1].mantle==null)
 		var original = results.duplicate()
 		var seen = false
 		toggle_replay()
@@ -758,6 +763,16 @@ func _ready():
 		pause_button.pressed.emit()
 		moment_button.pressed.emit()
 		var held = cursor
+		assert(not runner.mantle.visible)
+		display_clip(moment+110)
+		assert(runner.mantle.visible)
+		var wing = runner.tips[0]
+		display_clip(0)
+		assert(not runner.mantle.visible)
+		display_clip(moment+110)
+		assert(wing.is_equal_approx(runner.tips[0]))
+		jump_moment()
+		print("PASS: Limit Breaker mantle reveal, seek, player isolation and persistence")
 		assert(cinematic.visible and frozen and held>1)
 		for tick in 60: advance(.016)
 		assert(cursor==held)
@@ -1090,8 +1105,9 @@ func load_clip(slot):
 	if typeof(data) != TYPE_ARRAY or data.is_empty() or data.size() > 3000: return []
 	var seen = false
 	for frame in data:
-		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4]: return []
-		if frame.size()==4 and (typeof(frame[3])!=TYPE_INT or frame[3] not in [0,140,310,240]): return []
+		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4,5]: return []
+		if frame.size()==5 and (typeof(frame[4])!=TYPE_INT or frame[4] not in [0,1,3]): return []
+		if frame.size()>=4 and (typeof(frame[3])!=TYPE_INT or frame[3] not in [0,140,310,240]): return []
 		if typeof(frame[0]) != TYPE_ARRAY or frame[0].size()!=6: return []
 		for d in frame[0]:
 			if typeof(d)!=TYPE_FLOAT or not is_finite(d) or d<0 or d>400: return []
@@ -1230,7 +1246,8 @@ func jump_moment():
 func display_clip(index):
 	var frame = playing[index]
 	title.text = "REPLAY    /    " + frame[2]
-	render_race(frame[0],frame[1])
+	var look = frame[4] if frame.size()==5 else int(awakened and (moment<0 or index>=moment))
+	render_race(frame[0],frame[1],look)
 	cursor = index+1
 	playhead.value = cursor
 	hold_tick = slow
@@ -1251,7 +1268,7 @@ func toggle_replay(memory = false):
 		mastery.hide()
 		edit_stats.hide()
 		transfer.hide()
-		playback_wind = playing[0][3] if playing[0].size()==4 else 0
+		playback_wind = playing[0][3] if playing[0].size()>=4 else 0
 		place_gates(playback_wind)
 		splits.hide()
 		previous_title = title.text
@@ -1430,7 +1447,7 @@ func recover_pause():
 			if tick==trigger: press()
 			step(1./Engine.physics_ticks_per_second)
 			if dist[0]>=275:
-				frames.append([dist.duplicate(),reveal,title.text,wind_start()])
+				frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state()])
 			if results.size()==6: break
 		if trigger==ticks: press()
 		update_pace()
@@ -1624,11 +1641,17 @@ func step(dt):
 		show_course()
 		title.text = "%s    /    #%d    /    %.2f s" % ["04 UNDERTOW" if tide else "03 SKYBREAK" if sky else "02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
 
-func render_race(positions = dist, remaining = reveal):
+func mantle_state():
+	if not awakened: return 0
+	return 3 if (running and (surge or boost>0)) else 1
+
+func render_race(positions = dist, remaining = reveal, look = -1):
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
 		f.pose(positions[i],remaining if i==0 else 0.)
+	if look<0: look = mantle_state()
+	fighters[0].pose_mantle(positions[0],remaining,look>0,look==3)
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
 	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
 	var p = point(positions[0])
@@ -1675,7 +1698,7 @@ func advance(dt):
 		update_pace()
 		guide()
 		if dist[0] >= 275:
-			frames.append([dist.duplicate(),reveal,title.text,wind_start()])
+			frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state()])
 		if not running:
 			if not save_clip("finish"): summary.text = "Could not save the finish replay."
 			if surge and memory_frames.is_empty():
