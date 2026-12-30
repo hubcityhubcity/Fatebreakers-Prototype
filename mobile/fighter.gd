@@ -341,7 +341,9 @@ func climb_limb(joints: Array, distance: float, side: int, weight: float):
 	joints[3].rotation.x = lerpf(joints[3].rotation.x,arm.y,weight)
 	joints[4].rotation.x = -(leg.x+leg.y)*weight
 
-func pose(d: float, reveal: float):
+# Visual exertion follows the recorded course and boost clock. No accumulated
+# animation state, so jumping backward in a replay restores the same pose.
+func pose(d: float, reveal: float, recovery_weight := 0.):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
 	var support := smoothstep(100.,102.,d)*(1.-smoothstep(198.,200.,d))
@@ -365,6 +367,16 @@ func pose(d: float, reveal: float):
 	var bank: float = -.37*sin(arc)*cruise
 	var pitch := -PI*.5+atan(.35)+.28*launch+.22*settle+.037*cos(arc*2.)
 	var tilt: float = -1.54*wet+pitch*glide
+	var effort: float = (1.-recovery_weight)*(1.-burst)
+	var winded := 0.
+	var drag := 0.
+	var kick_power := 1.
+	if d<98.:
+		winded = smoothstep(28.,83.,d)*(1.-smoothstep(88.,98.,d))*effort
+	elif d>220. and d<298.:
+		kick_power -= .42*smoothstep(220.,276.,d)*(1.-smoothstep(285.,298.,d))*effort
+	elif d>313.:
+		drag = smoothstep(313.,365.,d)*(1.-smoothstep(379.,395.,d))*effort
 	position.x += .34*sin(arc)*cruise
 	rotation.y = -.097*cos(arc)*cruise
 	rotation.x = tilt
@@ -372,7 +384,9 @@ func pose(d: float, reveal: float):
 	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet+bank
 	# Modify only the upper body. Blend out before contact with the wall.
 	var form: float = (1. if run_style==1 else -1. if run_style==2 else 0.)*moving*(1.-smoothstep(91.,98.,d))*(1.-burst)
-	torso.rotation.x -= .14*form
+	# Shoulders round with each breath. Ease off before the handoff to climbing.
+	var breath := sin(d*.86+lane_phase) if winded>0. or drag>0. else 0.
+	torso.rotation.x -= .14*form+winded*(.18+.045*breath)+drag*(.09+.03*breath)
 	torso.rotation.y += .08*form*swing
 	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*sin(arc*2.)+.24*launch) + .2*burst
 	if support>0.:
@@ -391,13 +405,13 @@ func pose(d: float, reveal: float):
 		var bend = maxf(0.,cos(phase)*side)*moving
 		joints[0].rotation.x = lerpf(.78*stride+.31*bend+.32*climb,.21*stride,prone)
 		joints[1].rotation.x = lerpf(-1.22*bend-.35*climb,-.19*bend,prone)
-		var arm = -(.67+.17*form)*stride + climb*(1.65-.45*stride)
+		var arm = -(.67+.17*form-.21*winded)*stride + climb*(1.65-.45*stride)
 		var stroke := PI*(1-i)-crawl
 		var recovery := maxf(0.,-sin(stroke))
 		var pull := maxf(0.,sin(stroke))
 		var kick := 3.*crawl+i*PI
-		joints[0].rotation.x = lerpf(joints[0].rotation.x,.236*sin(kick),wet)
-		joints[1].rotation.x = lerpf(joints[1].rotation.x,-.38*maxf(0.,cos(kick)),wet)
+		joints[0].rotation.x = lerpf(joints[0].rotation.x,.236*kick_power*sin(kick),wet)
+		joints[1].rotation.x = lerpf(joints[1].rotation.x,-.38*kick_power*maxf(0.,cos(kick)),wet)
 		arm = lerpf(arm,wrapf(stroke,-PI,PI),wet)
 		# Fold out of the last stroke, extend into the turn and tuck on landing.
 		var lead: float = side*bank
@@ -411,12 +425,15 @@ func pose(d: float, reveal: float):
 			arm = lerpf(0.,reach,glide)
 		joints[2].rotation.x = arm
 		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+(.32+.23*launch+.48*settle+lead*.38)*glide+1.24*burst)
-		joints[3].rotation.x = moving*(1.32+.26*form-.5*climb)*(1.-prone)+wet*(.79*pull+1.23*recovery)
+		joints[3].rotation.x = moving*(1.32+.26*form-.5*climb-.39*winded)*(1.-prone)+wet*(.79*pull+1.23*recovery)
 		joints[4].rotation.x = 0.
 		if flying>0.:
+			# Tired flyers bend at the elbow and trail their knees below the slipstream.
+			joints[2].rotation.x -= drag*.32
+			joints[3].rotation.x += drag*(.46+.06*breath)
 			var tuck: float = settle*4.*glide*(1.-glide)
 			joints[0].rotation.x = lerpf(joints[0].rotation.x,.045+side*.055+.12*lead,glide)+.52*tuck
-			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck
+			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck-.27*drag
 			joints[3].rotation.x += glide*(.16+.32*settle-.16*lead)
 			joints[4].rotation.x = -.52*glide
 		if support>0.: climb_limb(joints,distance,i,support)
