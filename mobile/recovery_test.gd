@@ -20,6 +20,9 @@ func check():
 		for i in 150: g.advance(1./60)
 		g.lock_start()
 		assert(g.launch_level()==1)
+		for i in 192: g.advance(1./60)
+		g.lock_start()
+		assert(g.launch_level()==2)
 	elif mode=="done":
 		assert(not g.running and g.finishes==2 and g.awakened)
 		assert(not g.memory_frames.is_empty() and not g.frames.is_empty())
@@ -37,7 +40,7 @@ func check():
 		assert(not FileAccess.file_exists(g.CHECKPOINT))
 		match mode:
 			"reveal":
-				assert(g.start_ticks==450 and g.launch_level()==1)
+				assert(g.start_ticks==258 and g.launch_level()==2)
 				while g.running and g.reveal<=0: g.advance(1./60)
 				assert(g.surge)
 				for i in 40: g.advance(1./60)
@@ -72,13 +75,33 @@ func snapshot(g):
 	return [g.camera.global_transform,g.fighters[0].torso.global_transform,g.launch_fx.visible,g.attempts,g.locks,g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
 
 func check_launch():
+	var probe = load("res://race.tscn").instantiate()
+	root.add_child(probe)
+	probe.set_physics_process(false)
+	probe.tap_action()
+	for slot in 3:
+		var radius = [18,12,8][slot]
+		for tick in 180:
+			probe.attempts = 0
+			probe.locks = 0
+			probe.start_ticks = 540-slot*180-tick
+			probe.show_launch()
+			var expected = absi(tick-90)<=radius
+			assert(is_equal_approx(probe.zone.size.x,600.*radius/90.))
+			assert(is_equal_approx(probe.zone.position.x+probe.zone.size.x*.5,300.))
+			assert((probe.lock_button.text=="TAP NOW")==expected)
+			assert(probe.lock_button.disabled==(tick>90+radius))
+			probe.lock_start()
+			assert(probe.launch_level()==int(expected))
+		print("PASS: all 180 target ticks for sweep ",slot+1)
+	probe.free()
 	for level in 4:
 		var g = load("res://race.tscn").instantiate()
 		root.add_child(g)
 		g.set_physics_process(false)
 		g.tap_action()
 		for i in 600:
-			if i in [132,348,510] and g.launch_level()<level: g.lock_start()
+			if i in [132,342,518] and g.launch_level()<level: g.lock_start()
 			g.advance(1./60)
 			var f = g.fighters[0]
 			if i>=60:
