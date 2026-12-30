@@ -1634,7 +1634,58 @@ func launch_level() -> int:
 func sweep_time() -> float:
 	return 9.-float(start_ticks)/Engine.physics_ticks_per_second
 
+# One draw for track-level arcs that become short launch streaks.
+var launch_fx := MultiMeshInstance3D.new()
+
+func setup_launch_fx():
+	var pool := MultiMesh.new()
+	pool.transform_format = MultiMesh.TRANSFORM_3D
+	pool.use_colors = true
+	var strip := BoxMesh.new()
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.vertex_color_use_as_albedo = true
+	strip.material = paint
+	pool.mesh = strip
+	pool.instance_count = 36
+	launch_fx.multimesh = pool
+	add_child(launch_fx)
+	launch_fx.hide()
+
+func frame_start():
+	var elapsed := clampf(START_SECONDS-float(start_ticks)/Engine.physics_ticks_per_second,0.,10.)
+	var release := float(elapsed_ticks)/Engine.physics_ticks_per_second
+	var power := launch_level()
+	var player = fighters[0]
+	for i in 6:
+		fighters[i].set_position_pose(elapsed,release,power if i==0 else 0)
+	var cut := smoothstep(0.,1.1,elapsed)*(1.-smoothstep(0.,1.65,release))
+	var angle := 2.57-.23*smoothstep(1.,10.,elapsed)
+	var eye: Vector3 = player.position+Vector3(5.*sin(angle),1.05,5.*cos(angle))
+	var target: Vector3 = player.position+Vector3(0,.14,-.27)
+	camera.position = camera.position.lerp(eye,cut)
+	camera.look_at((point(1.6-player.position.z)+Vector3.UP*1.45).lerp(target,cut))
+	camera.fov = lerpf(camera.fov,53.-3.*smoothstep(7.,10.,elapsed),cut)
+	launch_fx.visible = power>0 and release<1.25
+	if not launch_fx.visible: return
+	var pool := launch_fx.multimesh
+	pool.visible_instance_count = power*12
+	launch_fx.position = Vector3(player.position.x,.04,player.position.z)
+	var push := smoothstep(0.,.24,release)
+	var fade := 1.-smoothstep(.65,1.25,release)
+	for j in power*12:
+		var band := floori(j/12.)
+		var phase := j*TAU/12.+elapsed*(1.+band*.3)
+		var radius := .53+band*.17+.036*sin(elapsed*7.)
+		var arc := Vector3(radius*cos(phase),.009*band,radius*sin(phase))
+		var trail := Vector3((1 if j%2 else -1)*(.32+.18*band),.015*band,.48+(j%12)*.19)
+		var size := Vector3(.048,.026,lerpf(.2,.86,push))*maxf(.001,fade)
+		var axis := Basis(Vector3.UP,lerp_angle(-phase,0.,push))*Basis.from_scale(size)
+		pool.set_instance_transform(j,Transform3D(axis,arc.lerp(trail,push)))
+		pool.set_instance_color(j,Color(["ff325a","ff9654","ffe28a"][band]))
+
 func setup_launch(hud):
+	setup_launch_fx()
 	hud.add_child(lock_button)
 	lock_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	lock_button.offset_left = -440
@@ -1671,7 +1722,9 @@ func lock_start():
 	var bit := 1<<slot
 	if attempts&bit: return
 	attempts |= bit
-	if absf(sweep_time()/3.-slot-.5)<=TARGET_HALF+.000001: locks |= bit
+	if absf(sweep_time()/3.-slot-.5)<=TARGET_HALF+.000001:
+		locks |= bit
+		render_race()
 	show_launch()
 
 func show_launch():
@@ -2094,6 +2147,9 @@ func render_race(positions = dist, remaining = reveal, look = -1):
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
 	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
 	track_field(positions)
+	launch_fx.hide()
+	if running and cursor<0 and remaining<=0 and positions[0]<20. and elapsed_ticks<2*Engine.physics_ticks_per_second:
+		frame_start()
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
@@ -2129,6 +2185,10 @@ func advance(dt):
 				action.text = "CRIMSON OVERDRIVE"
 				update_pace()
 			guide()
+			# Once fully set, all charge transforms are absolute. Avoid
+			# re-sampling six locomotion poses and the course map each tick.
+			if sweep_time()>=.1: frame_start()
+			else: render_race()
 			return
 		step(dt)
 		update_pace()
