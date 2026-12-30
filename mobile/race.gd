@@ -84,12 +84,25 @@ func profile_code():
 	if not records.is_empty(): body += "-" + records
 	return body + "-%04d" % (body.hash() % 10000)
 
+# Keep race checkpoint identity independent of cosmetic edits.
+func transfer_code():
+	var body = "FB4-%03d-%s" % [appearance,profile_code()]
+	return body + "-%04d" % (body.hash() % 10000)
+
 func empty_profile():
 	return finishes == 0 and not awakened and frames.is_empty() and memory_frames.is_empty()
 
 func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
+	var incoming = appearance
+	if code.begins_with("FB4-"):
+		if code.length()<14 or code.length()>144: return false
+		var body = code.left(-5)
+		if code!=body+"-%04d" % (body.hash() % 10000): return false
+		incoming = int(body.substr(4,3))
+		if incoming<0 or incoming>=216 or not body.begins_with("FB4-%03d-" % incoming): return false
+		code = body.substr(8)
 	var parts = code.split("-")
 	var records = {}
 	if parts.size()==6 and parts[0] in ["FB2","FB3"]:
@@ -113,12 +126,16 @@ func import_code(raw):
 	finishes = count
 	ranks = values
 	awakened = parts[3]=="1"
+	var old_look = appearance
+	appearance = incoming
 	if profile_code()!=code or not save_training():
+		appearance = old_look
 		splits.best = {}
 		finishes = 0
 		ranks = prior
 		awakened = false
 		return false
+	apply_look(appearance)
 	refresh_training()
 	show_course()
 	show_clips()
@@ -145,10 +162,10 @@ func open_profile():
 	if selector.visible or rebuild.visible: return
 	if running or cursor>=0: return
 	entry.editable = empty_profile()
-	entry.text = "" if entry.editable else profile_code()
+	entry.text = "" if entry.editable else transfer_code()
 	restore.visible = entry.editable
 	copy.visible = not entry.editable
-	notice.text = "Paste a code before your first race." if entry.editable else "Copy your profile and best times. Replays stay in this install."
+	notice.text = "Paste a code before your first race." if entry.editable else "Copy progress, best times and appearance. Replays stay here."
 	overlay.show()
 
 func apply_code():
@@ -198,7 +215,7 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste FB1, FB2 or FB3 code"
+	entry.placeholder_text = "Paste a profile code (FB1–FB4)"
 	entry.max_length = 144
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
@@ -242,6 +259,8 @@ func load_snapshot(path):
 	if spent > count: return false
 	var flag = cfg.get_value("trial","awakened",false)
 	if typeof(flag)!=TYPE_BOOL: return false
+	var look = cfg.get_value("trial","appearance",appearance)
+	if typeof(look)==TYPE_INT and look>=0 and look<216: appearance = look
 	# Restore missing records from the atomic profile snapshot.
 	var records = unpack_records(cfg.get_value("trial","records",""))
 	splits.best.merge(records,false)
@@ -252,6 +271,7 @@ func load_snapshot(path):
 
 func save_training():
 	var cfg = ConfigFile.new()
+	cfg.set_value("trial","appearance",appearance)
 	cfg.set_value("trial","records",pack_records())
 	cfg.set_value("trial","finishes",finishes)
 	cfg.set_value("trial","ranks",ranks)
@@ -287,6 +307,7 @@ func setup_training(hud):
 	if test:
 		profile_path = "user://automation-training.cfg"
 	else:
+		appearance = read_look() # Legacy two-byte file, superseded by the profile.
 		read_training()
 	hud.add_child(training)
 	training.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -596,17 +617,12 @@ func cycle_look(index: int):
 func close_look(commit: bool):
 	if not wardrobe.visible: return
 	if commit:
-		var path := ProjectSettings.globalize_path(LOOK_PATH)
-		var f := FileAccess.open(path+".tmp",FileAccess.WRITE)
-		save_look.text = "SAVE FAILED"
-		if not f: return
-		f.store_8(draft)
-		f.store_8(255-draft)
-		f.flush()
-		var ok := f.get_error()==OK
-		f.close()
-		if not ok or DirAccess.rename_absolute(path+".tmp",path)!=OK: return
+		var previous = appearance
 		appearance = draft
+		if not save_training():
+			appearance = previous
+			save_look.text = "SAVE FAILED"
+			return
 		apply_look(appearance)
 	model.free()
 	camera.make_current()
@@ -1156,7 +1172,6 @@ func _ready():
 	setup_selector(hud)
 	setup_wardrobe()
 	if not test:
-		appearance = read_look()
 		apply_look(appearance)
 	setup_pause(hud)
 	render_race()
@@ -1709,6 +1724,12 @@ func _ready():
 		splits.reload()
 		assert(splits.best.size()==4)
 		var latest = profile_code()
+		appearance = 215
+		open_profile()
+		var exported = entry.text
+		overlay.hide()
+		assert(exported==transfer_code() and exported.length()<=entry.max_length)
+		appearance = 0
 		assert(latest.begins_with("FB3-") and latest.length()<=entry.max_length)
 		frames.clear()
 		memory_frames.clear()
@@ -1717,6 +1738,20 @@ func _ready():
 		splits.best.clear()
 		assert(not import_code(latest.left(-1)))
 		assert(import_code(latest) and profile_code()==latest and ribbons[3].visible)
+		assert(appearance==0)
+		splits.best.clear()
+		finishes = 0
+		awakened = false
+		var real_path = profile_path
+		profile_path = "user://missing-folder/profile.cfg"
+		assert(not import_code(exported) and appearance==0 and empty_profile())
+		profile_path = real_path
+		assert(not import_code(exported.replace("215-","214-")) and empty_profile())
+		assert(import_code(exported) and wearing==215 and profile_code()==latest)
+		assert(not import_code(exported) and ribbons[3].visible)
+		appearance = 0
+		assert(read_training() and appearance==215 and transfer_code()==exported)
+		print("PASS: FB4 full records, failed write rollback, typo, overwrite and reload")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(splits.path))
 		print("PASS: Undertow unlock, timed win, replay, fourth ribbon and FB3")
 		for suffix in ["",".bak"]:
