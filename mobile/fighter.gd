@@ -67,31 +67,98 @@ func finish_joint(parent):
 	shades = PackedColorArray()
 	indices = PackedInt32Array()
 
-# Appearance only. No profile, progression or timing inputs.
+# Cosmetic geometry shares the jacket surface, including during awakening.
+# Each cross section has a center, horizontal radii and baked shade.
+func contour(rows: Array, dye: Color, sides: int):
+	var start := points.size()
+	for row in rows:
+		for i in sides:
+			var a := TAU*i/sides
+			points.append(row[0]+Vector3(row[1]*sin(a),0,row[2]*cos(a)))
+			shades.append(dye.darkened(row[3]+.18*absf(sin(a))))
+	for k in rows.size()-1:
+		for i in sides:
+			var j := start+k*sides+i
+			var next := start+k*sides+(i+1)%sides
+			indices.append_array([j,j+sides,next,next,j+sides,next+sides])
+	var top := start+(rows.size()-1)*sides
+	for i in range(1,sides-1):
+		indices.append_array([start,start+i,start+i+1,top,top+i+1,top+i])
+
+func curl(p: Vector3, r: float, dye: Color):
+	contour([[p-Vector3.UP*r*.82,r*.52,r*.52,.16],[p,r,r,.06],
+		[p+Vector3.UP*r*.78,r*.56,r*.56,0.]],dye,5)
+
+func crown(style: int, w: float, hair: Color):
+	var fade := style==2
+	var peak := .993 if fade else 1.028
+	contour([[Vector3(0,.88,.022),w,.159,.24],[Vector3(0,.927,.007),w+.007,.195,.08],
+		[Vector3(0,peak-.016,.006),w*.84,.16,.03],[Vector3(0,peak,0),w*.54,.106,0.]],hair.lightened(.07 if fade else .025),12)
+	shape(Vector3(0,.845,.121),Vector3(w*1.72,.164,.166),hair.lightened(.055),.72)
+	match style:
+		0: # Short coils over tapered temples.
+			for i in 13:
+				var a := TAU*i/13.
+				curl(Vector3(.16*sin(a),1.018+.014*sin(4.*i),.162*cos(a)),.071,hair.lightened(.038*(i%3)))
+			for i in 6:
+				curl(Vector3(.084*sin(i*1.047),1.06,.084*cos(i*1.047)),.076,hair.lightened(.04))
+		1: # Rounded afro with a scalloped edge.
+			contour([[Vector3(0,.919,.032),.24,.21,.16],[Vector3(0,1.04,.035),.298,.267,.05],
+				[Vector3(0,1.161,.035),.208,.188,0.],[Vector3(0,1.213,.035),.094,.082,0.]],hair.lightened(.04),12)
+			for i in 15:
+				var a := TAU*i/15.
+				curl(Vector3(.256*sin(a),1.022+.027*cos(i*4.),.216*cos(a)+.035),.078,hair.lightened(.027*(i%4)))
+		2: # Low fade with a short curved part.
+			for i in 5:
+				shape(Vector3(.103,.971+.011*sin(.65*i),-.121+.029*i),Vector3(.014,.014,.038),Color("996d57"),1.,0.,4)
+		3: # Bent locs, longer at the nape.
+			for i in 14:
+				var a := TAU*i/14.
+				var v := Vector3(sin(a),0,cos(a))
+				var y := .72+.049*cos(i*3.)+.234*smoothstep(.05,.92,-v.z)
+				contour([[v*.22+Vector3(.026*sin(i),y,.012),.022,.024,.19],
+					[v*.2+Vector3(0,.952,.006),.042,.043,.04],
+					[v*.122+Vector3(0,1.042,0),.048,.051,0.]],hair.lightened(.025*(i%4)),6)
+		4: # Raised braided rows follow the scalp into a gathered tail.
+			for row in range(-3,4):
+				for j in 9:
+					var a := .08+j*.35
+					var x := row*.052*(1.-.43*maxf(0.,-cos(a)))
+					var p := Vector3(x+.006*(1 if j%2 else -1),.944+.098*sin(a)-.003*row*row,-.179*cos(a)+.012)
+					shape(p,Vector3(.053,.056,.084),hair.lightened(.037 if j%2 else .079),.78,.25 if j%2 else -.25,4)
+			for j in 6:
+				curl(Vector3(.014*sin(j*3.),.95-.044*j,.203+.014*j),.064-.004*j,hair.lightened(.046))
+		5: # Paired high puffs.
+			for side in [-1,1]:
+				var p := Vector3(side*.157,1.064,.045)
+				curl(p,.135,hair.lightened(.04))
+				for j in 8:
+					curl(p+Vector3(.096*sin(j*.785),.038*cos(j*3.),.09*cos(j*.785)),.071,hair.lightened(.038*(j%3)))
+
 func portrait(style: int, skin: Color):
-	var hair := Color("201723")
-	var width := [.374,.39,.35,.38,.36,.4][style] as float
+	var hair := Color("211927")
+	var w: float = [.187,.195,.175,.19,.18,.20][style]
+	var jaw: float = [.77,.69,.87,.74,.63,.81][style]
+	var nose: float = [.089,.096,.075,.091,.082,.104][style]
+	var gap: float = [.078,.083,.071,.075,.08,.085][style]
+	var lips: float = [.115,.122,.106,.128,.108,.119][style]
 	shape(Vector3(0,.66,0),Vector3(.20,.19,.2),skin)
-	shape(Vector3(0,.815,-.02),Vector3(width,.32,.35),skin,.76,0.,12)
-	shape(Vector3(0,.79,-.185),Vector3(.079,.066,.06),skin.lightened(.10),1.35)
-	shape(Vector3(0,.727,-.181),Vector3(.108,.022,.021),Color("642e37"))
+	contour([[Vector3(0,.658,-.048),w*.45,.102,.23],
+		[Vector3(0,.72,-.032),w*jaw,.145,.09],
+		[Vector3(0,.804,-.016),w,.176,0.],
+		[Vector3(0,.92,0),w*.98,.19,.02],
+		[Vector3(0,.97,0),w*.76,.15,.06]],skin,12)
+	shape(Vector3(0,.799,-.187),Vector3(nose*.61,.079,.058),skin.lightened(.092),1.36)
+	shape(Vector3(0,.768,-.192),Vector3(nose,.026,.052),skin.darkened(.054))
+	shape(Vector3(0,.731,-.178),Vector3(lips,.017,.026),skin.lerp(Color("401e31"),.62))
+	shape(Vector3(0,.718,-.178),Vector3(lips*.8,.013,.023),skin.lerp(Color("dc877b"),.46))
 	for s in [-1,1]:
-		shape(Vector3(s*width*.445,.812,0),Vector3(.065,.10,.072),skin)
-		shape(Vector3(s*.078,.838,-.179),Vector3(.096,.038,.027),Color("fff0da"),.91,s*.09)
-		shape(Vector3(s*.071,.84,-.193),Vector3(.039,.04,.016),hair)
-		shape(Vector3(s*.08,.875,-.179),Vector3(.119,.024,.036),hair,1.,s*.19)
-	# Faded temples, high crown and staggered clumps of coils.
-	shape(Vector3(0,.94,.012),Vector3(width+.024,.113,.39),hair.lightened(.09),.92)
-	shape(Vector3(0,.852,.126),Vector3(width*.84,.161,.178),hair.lightened(.073),.73)
-	shape(Vector3(0,.778,.125),Vector3(width*.64,.06,.152),skin.darkened(.32),.84)
-	var height := .11+.038*(style%3)
-	shape(Vector3(0,.98+height*.32,0),Vector3(width+.04,height,.415),hair,1.03)
-	for i in 12:
-		var a := TAU*i/12.
-		var p := Vector3(.18*sin(a),.98+height*.42+.022*sin(i*4.),.18*cos(a))
-		shape(p,Vector3(.115,height,.116),hair.lightened(.035*(i%3)),.74,-.26*sin(a),5)
-		shape(p+Vector3.UP*height*.63,Vector3(.06,height*.33,.067),hair.lightened(.06),1.86,0.,5)
-	shape(Vector3(0,1.+height*.8,0),Vector3(.255,.087,.26),hair,1.29)
+		shape(Vector3(s*w*.966,.812,0),Vector3(.061,.099,.075),skin)
+		shape(Vector3(s*gap,.838,-.174),Vector3(.096,.037,.043),Color("fff0da"),.88,s*.09)
+		shape(Vector3(s*gap,.84,-.193),Vector3(.04,.039,.018),hair)
+		shape(Vector3(s*gap-.006,.848,-.203),Vector3(.01,.009,.004),Color.WHITE,1.,0.,4)
+		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.022,.043),hair,1.,s*(.115+.036*(style%3)))
+	crown(style,w,hair)
 
 func build(color, style := 0):
 	tint = Color(color)
