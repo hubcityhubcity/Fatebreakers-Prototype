@@ -606,25 +606,17 @@ func stage_marks(track, stage, length):
 	if stage==2:
 		build_water(track)
 		return
+	build_cliff(track,length)
 	var marks = MultiMesh.new()
 	marks.transform_format = MultiMesh.TRANSFORM_3D
-	if stage==1:
-		build_cliff(track,length)
-		marks.mesh = grip_mesh()
-	else:
-		marks.mesh = BoxMesh.new()
+	marks.mesh = grip_mesh()
 	var transforms = []
-	var spacing = [10.,FighterRig.RUNG][stage]
-	for i in int(length / spacing):
-		var at = length*.5 - (i+.5)*spacing
+	for i in int(length / FighterRig.RUNG):
+		var at = length*.5 - (i+.5)*FighterRig.RUNG
 		for lane in 6:
 			var x = (lane-2.5)*2.5
-			match stage:
-				0:
-					transforms.append(Transform3D(Basis.from_scale(Vector3(.11,.02,2.2)),Vector3(x,.12,at)))
-				1:
-					transforms.append(Transform3D(Basis.from_scale(Vector3(1.13,.10,.31)),Vector3(x,FighterRig.TOP-.05,at)))
-	if test and stage==1:
+			transforms.append(Transform3D(Basis.from_scale(Vector3(1.13,.10,.31)),Vector3(x,FighterRig.TOP-.05,at)))
+	if test:
 		var surface = marks.mesh.surface_get_arrays(0)
 		var vertices = surface[Mesh.ARRAY_VERTEX]
 		var tri_count = surface[Mesh.ARRAY_INDEX].size()/3
@@ -642,10 +634,6 @@ func stage_marks(track, stage, length):
 	for i in transforms.size(): marks.set_instance_transform(i,transforms[i])
 	var group = MultiMeshInstance3D.new()
 	group.multimesh = marks
-	var mat = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(course_map.PALETTE[stage]).darkened(.32)
-	if stage!=1: group.material_override = mat
 	track.add_child(group)
 
 # Bake flat-shaded architecture once per district. No per-frame scenery work.
@@ -675,6 +663,55 @@ class District:
 			vertices.append_array([roof,roof+u*top,roof+v*top])
 			colors.append_array([dye,dye,dye])
 			indices.append_array([n,n+1,n+2])
+
+	func paint_strip(x: float,z: float,width: float,length: float,dye: Color,y := -.003):
+		var p := Vector3(x,y,z)
+		var u := Vector3.RIGHT*width*.5
+		var v := Vector3.FORWARD*length*.5
+		face(p-u-v,p+u-v,p+u+v,p-u+v,dye)
+
+	func boulevard(verify: bool):
+		# The low charge camera faces back across the starting grid.
+		var skyline_start := vertices.size()
+		for i in 10:
+			var x := -30.+6.*i
+			var h := 9.+5.*sin(i*2.63)
+			pillar(Vector3(x,h*.5-1.,24.),Vector3(5.7,h,5.),Color("312951"))
+			for level in int(h/1.5):
+				var tint := Color("e49674") if (i+level)%4==0 else Color("66529a")
+				pillar(Vector3(x,level*1.5,21.46),Vector3(4.6,.21,.1),tint)
+		for i in 8:
+			pillar(Vector3(-28.+7.*i,1.7,15.),Vector3(.88,4.8,.95),Color("4c426c"),1.,1.35)
+		pillar(Vector3(-4.,4.1,15.),Vector3(56.,.65,2.),Color("28233f"))
+		pillar(Vector3(-4.,4.31,13.97),Vector3(56.,.09,.08),Color("bb82fa"))
+		if verify:
+			for i in range(skyline_start,vertices.size()): assert(vertices[i].z>13.)
+		var start := vertices.size()
+		paint_strip(0,11.,56.,22.,Color("22203a"),-.018)
+		paint_strip(0,-50.,16.,100.,Color("24223c"),-.018)
+		for lane in 6:
+			var x := (lane-2.5)*2.5
+			var edge := Color("ff4264") if lane==2 else Color("9a93bd")
+			paint_strip(x,0.,2.23,2.75,Color("15172d"),-.011)
+			for side in [-1,1]:
+				paint_strip(x+side*1.05,0.,.076,2.44,edge)
+				for end in [-1,1]:
+					paint_strip(x+side*.81,end*1.18,.40,.08,edge)
+			for row in 12:
+				var z := -5.-row*8.
+				if row in [3,8]:
+					for j in 4:
+						paint_strip(x+(j-1.5)*.6,z,.34,2.35,Color("71688b"))
+				else:
+					paint_strip(x,z,2.32,5.6,Color("292640") if (lane+row)%2 else Color("27253f"),-.011)
+		for lane in 7:
+			var x := (lane-3)*2.5
+			for j in 24:
+				paint_strip(x,1.-4.*j,.07,2.3,Color("d29561") if lane in [0,6] else Color("787299"))
+		if verify:
+			for i in range(start,vertices.size()):
+				assert(vertices[i].is_finite() and vertices[i].y<0.)
+			print("PASS: starting street below soles, viaduct beyond charge camera")
 
 	# Rooftops sit well below the entire flight corridor. Near, regularly
 	# spaced beacons pass faster in projection than the city beneath them.
@@ -764,6 +801,7 @@ class District:
 		if verify:
 			for v in vertices:
 				assert(v.is_finite() and absf(v.x)>=7.99)
+		if stage==0: boulevard(verify)
 		if stage==3:
 			skyline(origin,verify)
 			# Two short decks share the scenery mesh. Leave open air
@@ -923,7 +961,7 @@ func _ready():
 		var district = District.new()
 		add_child(district.build(s,a,b.y-a.y,ledge_bounds,test))
 		if test: district_triangles.append(district.indices.size()/3)
-		if s==3: continue
+		if s in [0,3]: continue
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
 		if s in [1,2]: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
 		track.rotation.x = atan2(b.y-a.y,100)
@@ -1899,6 +1937,7 @@ func sweep_time() -> float:
 	return 9.-float(start_ticks)/Engine.physics_ticks_per_second
 
 # One draw for track-level arcs that become short launch streaks.
+var grid_lights := MultiMeshInstance3D.new()
 var launch_fx := MultiMeshInstance3D.new()
 
 func setup_launch_fx():
@@ -1912,6 +1951,19 @@ func setup_launch_fx():
 	strip.material = paint
 	pool.mesh = strip
 	pool.instance_count = 36
+	var lamps := MultiMesh.new()
+	lamps.transform_format = MultiMesh.TRANSFORM_3D
+	lamps.use_colors = true
+	lamps.mesh = strip
+	lamps.instance_count = 6
+	for j in 6:
+		var band := floori(j/2.)
+		var offset := Vector3(-1.25+(j%2*2-1)*.94,.009,.68-band*.68)
+		lamps.set_instance_transform(j,Transform3D(Basis.from_scale(Vector3(.105,.014,.48)),offset))
+		lamps.set_instance_color(j,Color(["ff325a","ff9654","ffe28a"][band]))
+	grid_lights.multimesh = lamps
+	grid_lights.hide()
+	add_child(grid_lights)
 	var drive_pool := MultiMesh.new()
 	drive_pool.transform_format = MultiMesh.TRANSFORM_3D
 	drive_pool.use_colors = true
@@ -1942,6 +1994,8 @@ func frame_start(launch := Vector2i(-1,0)):
 	camera.position = camera.position.lerp(eye,cut)
 	camera.look_at((point(1.6-player.position.z)+Vector3.UP*1.45).lerp(target,cut))
 	camera.fov = lerpf(camera.fov,53.-3.*smoothstep(7.,10.,elapsed),cut)
+	grid_lights.visible = power>0 and release<1.25
+	if grid_lights.visible: grid_lights.multimesh.visible_instance_count = power*2
 	launch_fx.visible = power>0 and release<1.25
 	if not launch_fx.visible: return
 	var pool := launch_fx.multimesh
@@ -2501,6 +2555,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 	track_field(positions)
 	water_light(positions[0])
 	launch_fx.hide()
+	grid_lights.hide()
 	if running and cursor<0 and remaining<=0 and positions[0]<20. and elapsed_ticks<2*Engine.physics_ticks_per_second:
 		frame_start()
 	elif launch.x>=0: frame_start(launch)
