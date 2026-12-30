@@ -20,9 +20,10 @@ func check():
 		for i in 150: g.advance(1./60)
 		g.lock_start()
 		assert(g.launch_level()==1)
-		for i in 192: g.advance(1./60)
+		for i in 180: g.advance(1./60)
 		g.lock_start()
 		assert(g.launch_level()==2)
+		for i in 12: g.advance(1./60)
 	elif mode=="done":
 		assert(not g.running and g.finishes==2 and g.awakened)
 		assert(not g.memory_frames.is_empty() and not g.frames.is_empty())
@@ -100,20 +101,33 @@ func check_launch():
 	probe.set_physics_process(false)
 	probe.tap_action()
 	for slot in 3:
-		var radius = [18,12,8][slot]
+		var radius = [14,6,2][slot]
 		for tick in 180:
 			probe.attempts = 0
 			probe.locks = 0
 			probe.start_ticks = 540-slot*180-tick
 			probe.show_launch()
 			var expected = absi(tick-90)<=radius
-			assert(is_equal_approx(probe.zone.size.x,600.*radius/90.))
+			assert(is_equal_approx(probe.zone.size.x,600.*(radius+.5)*[1.,1.5,2.][slot]/90.))
 			assert(is_equal_approx(probe.zone.position.x+probe.zone.size.x*.5,300.))
 			assert((probe.lock_button.text=="TAP NOW")==expected)
-			assert(probe.lock_button.disabled==(tick>90+radius))
+			assert(not probe.lock_button.disabled)
+			var center = probe.needle.position.x+5.
+			assert((absf(center-300.)<probe.zone.size.x*.5)==expected)
+			if tick==91: assert(is_equal_approx(center-300.,600./180.*[1.,1.5,2.][slot]))
 			probe.lock_start()
 			assert(probe.launch_level()==int(expected))
 		print("PASS: all 180 target ticks for sweep ",slot+1)
+	for mistime in [507,513]:
+		probe.attempts=0
+		probe.locks=0
+		for tick in [150,330,mistime]:
+			probe.start_ticks=600-tick
+			probe.lock_start()
+		assert(probe.launch_level()==1 and probe.attempts==7)
+		probe.lock_start()
+		assert(probe.launch_level()==1)
+	print("PASS: early and late loss costs one lock, duplicate taps ignored")
 	probe.free()
 	for level in 4:
 		var g = load("res://race.tscn").instantiate()
@@ -121,7 +135,7 @@ func check_launch():
 		g.set_physics_process(false)
 		g.tap_action()
 		for i in 600:
-			if i in [132,342,518] and g.launch_level()<level: g.lock_start()
+			if i in [136,336,512] and g.launch_level()<level: g.lock_start()
 			g.advance(1./60)
 			var f = g.fighters[0]
 			if i>=60:
