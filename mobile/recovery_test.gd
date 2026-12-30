@@ -26,6 +26,14 @@ func check():
 	elif mode=="done":
 		assert(not g.running and g.finishes==2 and g.awakened)
 		assert(not g.memory_frames.is_empty() and not g.frames.is_empty())
+		assert(g.drive_clip.size()==301 and g.drive_clip.front()[3]==140)
+		assert(g.drive_clip.front()[0][0]>=140 and g.drive_clip.back()[0][0]<275)
+		assert(g.drive_clip.back()[5]==Vector2.ZERO)
+		var saved = g.drive_clip.duplicate(true)
+		g.tap_action()
+		while g.running: g.advance(1./60)
+		assert(g.drive_clip==saved and g.load_clip("drive")==saved)
+		print("PASS: separate early Overdrive survives restart and unboosted race")
 		print("PASS: no duplicate finish and both clips readable")
 		quit()
 		return
@@ -72,7 +80,7 @@ func check():
 	quit()
 
 func snapshot(g):
-	return [g.camera.global_transform,g.fighters[0].torso.global_transform,g.launch_fx.visible,g.attempts,g.locks,g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
+	return [g.camera.global_transform,g.fighters[0].torso.global_transform,g.launch_fx.visible,g.attempts,g.locks,g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.drive_pending,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
 
 func check_launch():
 	var probe = load("res://race.tscn").instantiate()
