@@ -372,3 +372,14 @@ SHA256 66ac9014ecafa1b0c22c29b5a561a892375ef2e069eb4bcd1361e65a1fb6b160
 Choose Trial → Appearance → Run style previews Balanced, Drive and Glide in motion. Rotate for side views. Upper body lean, twist and arm swing only, fading out from 91 to 98 m. No simulation, timing, race camera or Graphics Test changes. FB4 remains for Balanced and FB5 carries new styles. Clips preserve recorded style and stay local. Prototype rig.
 
 90 headless checks across the final touch suite and race/recovery suites, including three touch widths, live/seek parity, recorded style restoration and legacy clips. Supplemental FB4/FB5 boundary and pose parity checks passed. Eight warm 600-pose batches gave median microseconds per headless pose of 17.77 for v0.43 vs 20.93 Balanced, 18.95 Drive and 21.76 Glide. No device or GPU conclusions. Godot 4.8 stable, JDK21, SDK36. APK signatures v2/v3, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Pending two consecutive Galaxy Graphics Tests and side-view review. Next candidate is cosmetic physique variation with contact and silhouette checks.
+
+## Android 0.45 | 2026-12-30
+
+[Fatebreakers-0.45-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-f4a21a09cb3481918531d7dc30fe099b_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-f4a21a09cb3481918531d7dc30fe099b_ff42dff4b4d081919d9fd54f2d291234
+SHA256 fb08eca8c7bb588e877197eecfc5bcc715f20b0e43c43b4a646e54e29f1c0189
+27793101 bytes. Separate trial45 with temporary debug key. Keep old app and transfer before racing. Source through 7d928b2c850f83c1f05de3673e8b51200bd50335.
+
+Choose Trial → Appearance → Build cycles Classic, Lean and Broad in the moving preview. Prototype torso, clothing and limb widths only. Same height, stats, rig, timing and camera. New builds use FB6 and clip version 4. Classic retains FB4/FB5. Replays stay local.
+
+91 headless regression checks (33 final touch/rig checks plus 58 race and recovery checks). Verified head vertices, chest widths and joint transforms at 11 distances, recorded physique restoration, three layouts and launch/recovery. Supplemental full-record FB4–6 boundary and invalid build tests passed. Twelve warm construction samples per variant gave medians of 13.61 ms in 0.44 and 12.80/12.41/12.39 ms for Classic/Lean/Broad. Setup only, no phone FPS inference. Godot 4.8 stable, JDK21, SDK36. APK signatures v2/v3, alignment, ZIP, ARM64, landscape, launcher and compiled assets verified. Pending Galaxy silhouette review and two consecutive Graphics Tests against prior evidence. Next candidate is cosmetic height with preserved terrain contacts.
