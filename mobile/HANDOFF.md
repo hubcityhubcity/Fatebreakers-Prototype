@@ -194,6 +194,7 @@ William's Dec 29 Galaxy S21 FE screenshot evidence at 2340×1080. Columns are pr
 | 0.24 | Immediate repeat | 60.1 | 60.7 | 1 |
 | 0.27 | First | 59.1 | 304.3 | 1 |
 | 0.27 | Immediate repeat | 60.1 | 20.8 | 0 |
+| 0.32 | One reported run | 60.1 | 30.0 | 0 |
 
 0.28 adds pitched flight, bank into lateral curves, extended arms, trailing legs, launch and landing tuck, wide tracking into side flight and front finish. Distance drives pose and view. Rules, inputs, saves and benchmark sequence unchanged. Godot 4.8 stable, SDK 36. 29 regressions including 1051 six-lane flight samples, touchdown and camera seek, 15 touch and five recovery tests passed. APK v2/v3 signatures, 16 KB alignment check, archive, ARM64, launcher, landscape and assets passed. Two headless six-flyer pose benchmark medians (five warm 600-step batches each) were 137.5/134.1 and 75.1/87.2 us for 0.27/0.28 respectively. Host variability precludes a performance conclusion. Compare two Galaxy runs and check racer visibility, terrain occlusion and input readability.
 
@@ -251,3 +252,14 @@ SHA256 3df8e4cef953d880b6afcef6afc4b51b1b4bc43d3bcabd50648cc69a91b6f4ff
 Crimson Overdrive now pulses the field of view, expands a pressure ring and emits two terrain-following trails. Awakening takes precedence. No rule, speed, timing, profile or Graphics Test changes. Six-field clip frames store age and remaining seconds in Vector2. Legacy three-to-five-field frames play without inferred effects. Only the existing closing stretch from 275 m is recorded. Try activation around 320 m then seek backward in Watch Finish.
 
 Fixed a MultiMesh duplication error with an independent pool. Clean rerun passed 33 race, 21 simulated touch, five process recovery and eight launch checks including saved timing, reverse seek, cleanup, legacy frames and invalid clock rejection. Five warm 400-sample boosted headless view batches gave median 115.5 us/update in 0.32 and 148.9 in 0.33. No on-device timings for this build. Compare Galaxy runs to table in 0.28 and evaluate live boost separately. Godot 4.8 stable, SDK 36. APK v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Next candidate is a bounded replay highlight for earlier activations without replacing saved awakening or finish clips.
+
+## Android 0.34 | 2026-12-29
+
+[Fatebreakers-0.34-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-2d2d1c810e44819199a36706fc68e1b4_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-2d2d1c810e44819199a36706fc68e1b4_ff42dff4b4d081919d9fd54f2d291234
+SHA256 aaf3b002625c3944a21158ca868bfa8cf90280f7920ab235bf6b0685817c807c
+27752141 bytes. Separate trial34 with new debug key. Keep previous app, transfer before racing. Graphics Test safe before transfer.
+
+William's 0.32 Galaxy S21 FE screenshot is recorded in the table under 0.28. He found the camera angles vastly improved, loved the ten-second start, achieved level three and felt the faster launch. Timing was a little too easy. Provisional green windows now span 600, 400 and about 267 ms with the same centers, ten seconds total and one attempt per sweep. All three remain available independently. Camera, v0.33 Overdrive, profiles and Graphics Test unchanged.
+
+Passed 33 race regressions, 21 simulated touch checks including recovery after a narrow second miss, five cross-process phases including second-lock restoration, eight launch checks and three full sweeps covering all 540 ticks. Two-second distances remain 12, 13.44, 14.88 and 16.32 m. Median time per tick over five warm headless perfect starts was 77.39 us in 0.33 and 81.39 us in 0.34 with overlapping ranges. No phone performance conclusion. Godot 4.8 stable, SDK 36, signatures v2/v3, 16 KB alignment check, archive, ARM64, launcher, landscape and compiled assets verified. Pending live timing feedback and two consecutive Graphics Test runs on phone. Next candidate is a replay highlight for earlier activations without replacing saved awakening or finish clips.
