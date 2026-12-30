@@ -161,6 +161,7 @@ func portrait(style: int, skin: Color, haircut: int):
 	crown(haircut,w,hair)
 
 var run_style := 0
+var physique := 0
 
 func build(color, style := 0, appearance := -1):
 	tint = Color(color)
@@ -168,7 +169,9 @@ func build(color, style := 0, appearance := -1):
 	var face := style if appearance<0 else appearance%6
 	var haircut := style if appearance<0 else (appearance/6)%6
 	var tone := style if appearance<0 else (appearance/36)%6
-	run_style = maxi(appearance,0)/216
+	run_style = (maxi(appearance,0)/216)%3
+	physique = maxi(appearance,0)/648
+	var build_delta: float = [0.,-1.,1.][physique]
 	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][tone])
 	var canvas := Color("efe3c8")
 	fabric.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -177,6 +180,7 @@ func build(color, style := 0, appearance := -1):
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 	add_child(torso)
 	portrait(face,skin,haircut)
+	var coat_start := points.size()
 	shape(Vector3.ZERO,Vector3(.43,.21,.31),INK,.94)
 	shape(Vector3(0,.28,0),Vector3(.56,.54,.36),tint,.7)
 	shape(Vector3(0,.065,0),Vector3(.44,.06,.32),tint.darkened(.42))
@@ -189,8 +193,17 @@ func build(color, style := 0, appearance := -1):
 	shape(Vector3(-.118,.242,.244),Vector3(.191,.051,.018),canvas,1.,-.14)
 	shape(Vector3(0,.52,.154),Vector3(.47,.205,.255),tint.darkened(.3),.44)
 	shape(Vector3(0,.59,.052),Vector3(.50,.113,.414),tint.lightened(.17),.94)
+	# Shape the clothing around the same skeleton. Keep head and joint anchors intact.
+	if physique:
+		for i in range(coat_start,points.size()):
+			var v := points[i]
+			var chest := smoothstep(.05,.5,v.y)
+			v.x *= 1.+build_delta*(.13-.04*chest)
+			v.z *= 1.+build_delta*.14
+			points[i] = v
 	finish_joint(torso)
 	clasp = part(torso,Vector3(.013,.341,-.207),Vector3(.079,.079,.022),canvas)
+	clasp.position.z *= 1.+build_delta*.14
 	clasp.rotation.z = PI/4
 	add_child(scarf)
 	shape(Vector3(0,0,.34),Vector3(.135,.045,.68),tint.lightened(.3))
@@ -221,6 +234,10 @@ func build(color, style := 0, appearance := -1):
 		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint)
 		shape(Vector3(0,-.35,0),Vector3(.14,.15,.145),skin,.94)
 		finish_joint(elbow)
+		if physique:
+			for joint in [hip,knee,shoulder,elbow]:
+				var mesh = joint.get_child(0 if joint==knee else joint.get_child_count()-1)
+				mesh.scale = Vector3(1.+build_delta*(.05 if joint==hip else .14),1.,1.+build_delta*.15)
 		limbs.append([hip,knee,shoulder,elbow,ankle])
 
 # Fixed pool per lane. Water space stays level when the swimmer rolls.
