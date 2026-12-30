@@ -1340,10 +1340,13 @@ func _ready():
 		print("PASS: Undertow unlock, timed win, replay, fourth ribbon and FB3")
 		for suffix in ["",".bak"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path+suffix))
-		for slot in ["finish","awakening"]:
+		for slot in ["finish","awakening","drive"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(clip_path(slot)))
 		get_tree().quit()
 
+var drive_button := Button.new()
+var drive_clip := []
+var drive_pending := []
 var memory_button = Button.new()
 var memory_frames = []
 var playing = []
@@ -1352,12 +1355,12 @@ var previous_title = ""
 func clip_path(slot):
 	return "user://" + ("test-" if test else "") + slot + ".clip"
 
-func save_clip(slot):
+func save_clip(slot, samples = frames):
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
 	file.store_32(1)
-	file.store_var(frames, false)
+	file.store_var(samples, false)
 	file.flush()
 	var ok = file.get_error() == OK
 	file.close()
@@ -1389,16 +1392,31 @@ func load_clip(slot):
 		if typeof(frame[2])!=TYPE_STRING or frame[2].length()>128: return []
 		if frame[1]>0: seen = true
 	if slot=="awakening" and not seen: return []
+	if slot=="drive":
+		if data.size()>600 or not data.all(func(f): return f.size()==6): return []
+		if data.front()[5].y<=0 or data.front()[5].x>.001: return []
+		return data
 	if not data.back()[0].all(func(d): return d==400): return []
 	return data
 
 func show_clips():
-	replay.text = "WATCH FINISH"
+	drive_button.visible = not drive_clip.is_empty()
+	replay.text = "FINISH" if drive_button.visible else "WATCH FINISH"
+	replay.offset_right = 234 if drive_button.visible else 440
 	replay.visible = not frames.is_empty()
 	memory_button.visible = awakened or not memory_frames.is_empty()
 	memory_button.text = "PREVIEW AWAKENING" if memory_frames.is_empty() else "LIMIT BREAKER"
 
 func setup_clips(hud):
+	hud.add_child(drive_button)
+	drive_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	drive_button.offset_left = 248
+	drive_button.offset_right = 440
+	drive_button.offset_top = -150
+	drive_button.offset_bottom = -50
+	drive_button.text = "OVERDRIVE"
+	drive_button.add_theme_font_size_override("font_size",23)
+	drive_button.pressed.connect(toggle_replay.bind(false,false,true))
 	hud.add_child(memory_button)
 	memory_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	memory_button.offset_left = -175
@@ -1411,6 +1429,7 @@ func setup_clips(hud):
 	if not test:
 		frames = load_clip("finish")
 		memory_frames = load_clip("awakening")
+		drive_clip = load_clip("drive")
 	show_clips()
 
 var transport = HBoxContainer.new()
@@ -1589,11 +1608,11 @@ func measure_frame(now):
 func _process(_dt):
 	if measuring and not report_ready: measure_frame(Time.get_ticks_usec())
 
-func toggle_replay(memory = false, demo = false):
+func toggle_replay(memory = false, demo = false, drive = false):
 	if selector.visible or overlay.visible or rebuild.visible: return
 	if running: return
 	if cursor < 0:
-		playing = memory_frames if memory else frames
+		playing = drive_clip if drive else (memory_frames if memory else frames)
 		previewing = demo or (memory and awakened and memory_frames.is_empty())
 		if previewing:
 			playing = []
@@ -1613,6 +1632,7 @@ func toggle_replay(memory = false, demo = false):
 		get_tree().quit_on_go_back = false
 		training.hide()
 		action.hide()
+		drive_button.hide()
 		memory_button.hide()
 		replay.show()
 		replay.text = "EXIT"
@@ -1934,8 +1954,7 @@ func recover_pause():
 		for tick in ticks:
 			if tick==trigger: press()
 			step(1./Engine.physics_ticks_per_second)
-			if dist[0]>=275:
-				capture_frame()
+			capture_frame()
 			if results.size()==6: break
 		if trigger==ticks: press()
 		update_pace()
@@ -2042,6 +2061,7 @@ func press():
 			splits.activation = dist[0]
 			used = true
 			boost = 5.0 + ranks[4]*.2
+			drive_pending.append([dist.duplicate(),reveal,"CRIMSON OVERDRIVE",wind_start(),mantle_state(),drive_clock()])
 			charge.max_value = boost
 			action.disabled = true
 		return
@@ -2060,6 +2080,8 @@ func press():
 	training.hide()
 	replay.hide()
 	memory_button.hide()
+	drive_button.hide()
+	drive_pending = []
 	frames.clear()
 	dist.fill(0.)
 	results.clear()
@@ -2153,7 +2175,12 @@ func drive_clock() -> Vector2:
 	return Vector2(maxf(0.,5.+ranks[4]*.2-boost),boost)
 
 func capture_frame():
-	frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state(),drive_clock()])
+	# Include the last powered tick, or stop at the player finish.
+	var recording: bool = not drive_pending.is_empty() and drive_pending.size()<600 and drive_pending.back()[5].y>0.
+	if dist[0]<275 and not recording: return
+	var sample = [dist.duplicate(),reveal,title.text,wind_start(),mantle_state(),drive_clock()]
+	if recording: drive_pending.append(sample)
+	if dist[0]>=275: frames.append(sample)
 
 func show_drive(d: float, clock: Vector2, remaining: float):
 	drive_fx.visible = remaining<=0. and clock.y>0. and d<400.
@@ -2268,7 +2295,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 
 		cinematic.sample(phase,fighters[0].position,camera,previewing)
 
-# Store only the closing stretch. Playback never touches simulation or saves.
+# Store Overdrive and closing stretch separately. Playback never touches simulation or saves.
 func advance(dt):
 	if measuring or pause_screen.visible: return
 	if cursor >= 0:
@@ -2300,9 +2327,11 @@ func advance(dt):
 		step(dt)
 		update_pace()
 		guide()
-		if dist[0] >= 275:
-			capture_frame()
+		capture_frame()
 		if not running:
+			if not drive_pending.is_empty():
+				drive_clip = drive_pending
+				if not save_clip("drive",drive_clip): summary.text = "Overdrive replay in memory only."
 			if not save_clip("finish"): summary.text = "Could not save the finish replay."
 			if surge and memory_frames.is_empty():
 				memory_frames = frames.duplicate()
