@@ -33,18 +33,19 @@ func check():
 		for b in game.look_buttons:
 			assert(b.get_global_rect().end.x<=width)
 			await tap(b.get_global_rect().get_center())
-		assert(game.draft==(previous+259)%648+((previous/648+1)%3)*648 and game.angle_index==1)
+		assert(game.draft==(previous+259)%648+((previous/648+1)%3)*648+((previous/1944+1)%3)*1944 and game.angle_index==1)
 		assert(game.model.lane_phase==0. and game.profile_code()==original)
 		game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 		assert(not game.wardrobe.visible and game.appearance==previous and game.camera.current)
 		await process_frame
 		await tap(game.customize.get_global_rect().get_center())
 		await process_frame
-		for index in [0,1,2,4,5]: await tap(game.look_buttons[index].get_global_rect().get_center())
+		for index in [0,1,2,4,5,6]: await tap(game.look_buttons[index].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[4].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[5].get_global_rect().get_center())
-		var expected = (previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*648
-		assert(game.save_look.get_global_rect().end.y<=720 and game.model.physique==expected/648)
+		if width==1600: await tap(game.look_buttons[6].get_global_rect().get_center())
+		var expected = (previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)
+		assert(game.save_look.get_global_rect().end.y<=720 and game.model.physique==(expected/648)%3 and game.model.stature==expected/1944)
 		assert(game.model.run_style==(game.draft/216)%3 and game.show_stride)
 		var pose_before = game.model.limbs[0][2].rotation
 		game.preview_stride(.08)
@@ -237,14 +238,15 @@ func check():
 	fresh.cycle_look(1)
 	fresh.cycle_look(4)
 	fresh.cycle_look(5)
+	fresh.cycle_look(6)
 	fresh.close_look(true)
 	fresh.selector.hide()
 	var changed = fresh.appearance
 	assert(changed!=saved)
 	fresh.toggle_replay(false,false,true)
-	assert(fresh.wearing==saved and fresh.cursor==0 and fresh.fighters[0].run_style==1 and fresh.fighters[0].physique==1)
+	assert(fresh.wearing==saved and fresh.cursor==0 and fresh.fighters[0].run_style==1 and fresh.fighters[0].physique==1 and fresh.fighters[0].stature==1)
 	fresh.toggle_replay()
-	assert(fresh.wearing==changed and fresh.fighters[0].run_style==2 and fresh.fighters[0].physique==2)
+	assert(fresh.wearing==changed and fresh.fighters[0].run_style==2 and fresh.fighters[0].physique==2 and fresh.fighters[0].stature==2)
 	print("PASS: recorded running style and restored current style")
 	var old = FileAccess.open(fresh.clip_path("drive"),FileAccess.WRITE)
 	old.store_32(1)
