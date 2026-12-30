@@ -162,6 +162,8 @@ func portrait(style: int, skin: Color, haircut: int):
 
 var run_style := 0
 var physique := 0
+var stature := 0
+var rise := 0.
 
 func build(color, style := 0, appearance := -1):
 	tint = Color(color)
@@ -170,7 +172,9 @@ func build(color, style := 0, appearance := -1):
 	var haircut := style if appearance<0 else (appearance/6)%6
 	var tone := style if appearance<0 else (appearance/36)%6
 	run_style = (maxi(appearance,0)/216)%3
-	physique = maxi(appearance,0)/648
+	physique = (maxi(appearance,0)/648)%3
+	stature = maxi(appearance,0)/1944
+	rise = [0.,-.065,.065][stature]
 	var build_delta: float = [0.,-1.,1.][physique]
 	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][tone])
 	var canvas := Color("efe3c8")
@@ -201,8 +205,15 @@ func build(color, style := 0, appearance := -1):
 			v.x *= 1.+build_delta*(.13-.04*chest)
 			v.z *= 1.+build_delta*.14
 			points[i] = v
+	# Lengthen the jacket between belt and collar, translating the head intact.
+	if stature:
+		for i in points.size():
+			var v := points[i]
+			v.y += rise*(1. if i<coat_start else clampf(v.y/.51,0.,1.))
+			points[i] = v
 	finish_joint(torso)
 	clasp = part(torso,Vector3(.013,.341,-.207),Vector3(.079,.079,.022),canvas)
+	clasp.position.y += rise*.341/.51
 	clasp.position.z *= 1.+build_delta*.14
 	clasp.rotation.z = PI/4
 	add_child(scarf)
@@ -212,7 +223,7 @@ func build(color, style := 0, appearance := -1):
 	for side in [-1,1]:
 		var hip = pivot(self,Vector3(side*.12,0,0))
 		var knee = pivot(hip,Vector3(0,-.43,0))
-		var shoulder = pivot(torso,Vector3(side*.325,.51,0))
+		var shoulder = pivot(torso,Vector3(side*.325,.51+rise,0))
 		var elbow = pivot(shoulder,Vector3(0,-.325,0))
 		shape(Vector3(0,-.21,0),Vector3(.229,.47,.25),PLATE,.78)
 		shape(Vector3(side*.097,-.236,0),Vector3(.074,.166,.178),INK)
@@ -321,7 +332,7 @@ func solve_joint(forward: float, down: float, upper: float, lower: float, sign_b
 func climb_limb(joints: Array, distance: float, side: int, weight: float):
 	var palm := grip(distance,side,.50)
 	var sole := grip(distance,side,.50-RUNG)
-	var arm := solve_joint(palm.x+.51*sin(LEAN),HIP_HEIGHT+.51*cos(LEAN)-TOP-.065-palm.y,.325,.35,1.)
+	var arm := solve_joint(palm.x+(.51+rise)*sin(LEAN),HIP_HEIGHT+(.51+rise)*cos(LEAN)-TOP-.065-palm.y,.325,.35,1.)
 	var leg := solve_joint(sole.x,HIP_HEIGHT-TOP-.07-sole.y,.43,.43,-1.)
 	joints[0].rotation.x = lerpf(joints[0].rotation.x,leg.x,weight)
 	joints[1].rotation.x = lerpf(joints[1].rotation.x,leg.y,weight)
@@ -370,7 +381,7 @@ func pose(d: float, reveal: float):
 		torso.rotation.x = lerpf(torso.rotation.x,LEAN,support)
 		torso.rotation.y *= 1.-support
 		position = position.lerp(surface-Vector3.UP*.11+Vector3.UP.rotated(Vector3.RIGHT,slope)*HIP_HEIGHT,support)
-	scarf.position = torso.transform * Vector3(0,.61,.21)
+	scarf.position = torso.transform * Vector3(0,.61+rise,.21)
 	scarf.rotation = Vector3(-tilt+.24+.19*sin(phase)*moving,.18*swing,0)
 	clasp.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
 	for i in 2:
@@ -436,7 +447,7 @@ func build_mantle():
 	mantle = MultiMeshInstance3D.new()
 	mantle.multimesh = plumes
 	torso.add_child(mantle)
-	mantle.position = Vector3(0,.46,.22)
+	mantle.position = Vector3(0,.46+rise*.46/.51,.22)
 	mantle.hide()
 
 func pose_mantle(d,remaining,unlocked,powered):
@@ -475,7 +486,7 @@ func set_position_pose(seconds: float, release: float, power: int):
 	position.y = lerpf(position.y,hips,weight)
 	torso.rotation.x = lerpf(torso.rotation.x,-.48-.44*tension,weight)
 	torso.rotation.y = lerpf(torso.rotation.y,.17,weight)
-	scarf.position = torso.transform*Vector3(0,.61,.21)
+	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
 	scarf.rotation.x = lerpf(scarf.rotation.x,.34+.08*sin(seconds*5.),weight)
 	for i in 2:
 		var side := i*2-1
