@@ -329,3 +329,13 @@ SHA256 44d965c2afc872d6ea16607dfaeb19dd1e9cad68822f569f9a4d45742ff2eb21
 Baked a city street, crossings, launch bays, viaduct and lit windows into the starting district (4684 triangles under 6000). Crimson brackets identify the player's bay. Each lock adds two lights beside the player until 1.25 seconds after release. Recorded early launches use the same light state. Camera, provisional timing windows, profile and Graphics Test route unchanged.
 
 83 headless checks passed including street clearance, zero through three lock light counts and cleanup, 12/13.44/14.88/16.32 m launch distances, checkpoint recovery, touch and replay. Five warm 600-tick perfect starts gave medians of 109.78 us/tick in 0.39 and 116.29 in 0.40. Ranges overlap. No GPU or device inference. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets verified. Pending rendered phone QA. Check charge timing and street contrast in live trial separately from two consecutive Galaxy Graphics Tests. Next candidate is improving character identity at close range with original cosmetic hair and facial silhouettes while preserving the rig.
+
+## Android 0.41 | 2026-12-30
+
+[Fatebreakers-0.41-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-0257ed1de7a48191acae6f5c71dcb24b_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-0257ed1de7a48191acae6f5c71dcb24b_ff42dff4b4d081919d9fd54f2d291234
+SHA256 98e074722ba73a518631012cb37e1a7e6baff00b815e3c377f40618536b3bae4
+27784909 bytes. Separate trial41 with fresh debug key. Retain previous app and transfer profile before racing. Clips remain local.
+[Fatebreakers-0.41-meshes.png](https://chatgpt.com/library?file_id=libfile_fde3_f-c78e21639cb08191982a0bfa3b9b2089_ff42dff4b4d081919d9fd54f2d291234&account_id=personal) is an orthographic CPU projection of torso geometry for inspection, not a phone screenshot.
+
+Six fixed cosmetic designs with varied jaw, cheek, nose, lip and eye proportions. Short coils, afro, low fade, locs, braided rows and puffs. No character selection yet. No changes to stats, progression, provisional timing, rig or Graphics Test. 84 headless checks passed including identity across transformations and seeking, touch and recovery. Six torso surfaces total 8624 triangles vs 7272 before. Five warm headless six-racer construction batches took 7.48 ms median vs 7.07 before. This measures setup only. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets verified. Pending Galaxy close-up and two Graphics Tests. Next candidate is independent cosmetic choice with saved identity and replay compatibility.
