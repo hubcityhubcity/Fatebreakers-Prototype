@@ -135,7 +135,7 @@ func crown(style: int, w: float, hair: Color):
 				for j in 8:
 					curl(p+Vector3(.096*sin(j*.785),.038*cos(j*3.),.09*cos(j*.785)),.071,hair.lightened(.038*(j%3)))
 
-func portrait(style: int, skin: Color):
+func portrait(style: int, skin: Color, haircut: int):
 	var hair := Color("211927")
 	var w: float = [.187,.195,.175,.19,.18,.20][style]
 	var jaw: float = [.77,.69,.87,.74,.63,.81][style]
@@ -158,19 +158,22 @@ func portrait(style: int, skin: Color):
 		shape(Vector3(s*gap,.84,-.193),Vector3(.04,.039,.018),hair)
 		shape(Vector3(s*gap-.006,.848,-.203),Vector3(.01,.009,.004),Color.WHITE,1.,0.,4)
 		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.022,.043),hair,1.,s*(.115+.036*(style%3)))
-	crown(style,w,hair)
+	crown(haircut,w,hair)
 
-func build(color, style := 0):
+func build(color, style := 0, appearance := -1):
 	tint = Color(color)
 	build_water(style)
-	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][style])
+	var face := style if appearance<0 else appearance%6
+	var haircut := style if appearance<0 else (appearance/6)%6
+	var tone := style if appearance<0 else appearance/36
+	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][tone])
 	var canvas := Color("efe3c8")
 	fabric.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fabric.vertex_color_use_as_albedo = true
 	fabric.vertex_color_is_srgb = true
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 	add_child(torso)
-	portrait(style,skin)
+	portrait(face,skin,haircut)
 	shape(Vector3.ZERO,Vector3(.43,.21,.31),INK,.94)
 	shape(Vector3(0,.28,0),Vector3(.56,.54,.36),tint,.7)
 	shape(Vector3(0,.065,0),Vector3(.44,.06,.32),tint.darkened(.42))
