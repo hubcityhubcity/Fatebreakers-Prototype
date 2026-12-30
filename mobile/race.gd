@@ -2147,7 +2147,16 @@ var charge = ProgressBar.new()
 # One second to get ready, then three sweeps, each with one attempt.
 const START_SECONDS = 10
 # Fraction of a three-second sweep on each side of center.
-const TARGET_HALF = [.10, 12./180., 8./180.]
+const TARGET_HALF = [14.5/180., 6.5/180., 2.5/180.]
+const CENTER_SPEED = [1.,1.5,2.]
+
+# Equal sweep durations. The middle 30% of time has constant, faster travel.
+func indicator(slot: int, phase: float) -> float:
+	var x := phase-.5
+	var speed: float = CENTER_SPEED[slot]
+	if absf(x)<=.15: return .5+x*speed
+	return .5+signf(x)*lerpf(.15*speed,.5,(absf(x)-.15)/.35)
+
 var zone := ColorRect.new()
 
 func in_target(slot: int, phase: float) -> bool:
@@ -2220,7 +2229,7 @@ func frame_start(launch := Vector2i(-1,0)):
 	var angle := 2.57-.23*smoothstep(1.,10.,elapsed)
 	var eye: Vector3 = player.position+Vector3(5.*sin(angle),1.05,5.*cos(angle))
 	var target: Vector3 = player.position+Vector3(0,.14,-.27)
-	camera.position = camera.position.lerp(eye,cut)
+	camera.position = eye if cut>=1. else camera.position.lerp(eye,cut)
 	camera.look_at((point(1.6-player.position.z)+Vector3.UP*1.45).lerp(target,cut))
 	camera.fov = lerpf(camera.fov,53.-3.*smoothstep(7.,10.,elapsed),cut)
 	grid_lights.visible = power>0 and release<1.25
@@ -2280,7 +2289,10 @@ func lock_start():
 	attempts |= bit
 	if in_target(slot,sweep_time()/3.-slot):
 		locks |= bit
-		render_race()
+	elif locks:
+		# Remove only the most recent earned lock. Keep this attempt spent.
+		locks &= ~(2 if locks&2 else 1)
+	render_race()
 	show_launch()
 
 func show_launch():
@@ -2288,19 +2300,21 @@ func show_launch():
 	var slot := maxi(0,floori(t/3.))
 	var bit := 1<<slot
 	var phase := maxf(0.,t/3.-slot)
-	var half_width: float = TARGET_HALF[slot]
+	var half_width: float = TARGET_HALF[slot]*CENTER_SPEED[slot]
 	zone.position.x = 600*(.5-half_width)
 	zone.size = Vector2(1200*half_width,30)
 	var hit := in_target(slot,phase)
-	var spent := (attempts&bit)!=0 or phase>.5+half_width+.000001
-	needle.position.x = phase*600.-5.
+	var spent := (attempts&bit)!=0
+	var late: bool = phase>.5+TARGET_HALF[slot]+.000001
+	needle.position.x = indicator(slot,phase)*600.-5.
 	needle.color = Color("ffda72") if hit else Color.WHITE
 	lock_button.disabled = t<0. or spent
 	lock_button.text = "GET READY" if t<0. else ("TAP NOW" if hit else "LOCK CHARGE")
+	if late: lock_button.text = "WAIT"
 	if spent: lock_button.text = "LOCKED" if locks&bit else "MISSED"
 	for i in 3:
-		lights[i].color = Color("62ffd3") if locks&(1<<i) else Color("ff5369") if i<slot or (i==slot and spent) else Color("554976")
-	coach.text = "Tap in green. One try per sweep.\n%d / 3 locked    •    Launch in %.1f s" % [launch_level(),maxf(.1,9.-t)]
+		lights[i].color = Color("62ffd3") if locks&(1<<i) else Color("ff5369") if i<slot or (i==slot and (spent or late)) else Color("554976")
+	coach.text = "One tap per sweep. Miss costs 1 lock.\n%d / 3 locked    •    Launch in %.1f s" % [launch_level(),maxf(.1,9.-t)]
 
 func setup_start(hud):
 	setup_launch(hud)
