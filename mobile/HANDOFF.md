@@ -318,3 +318,14 @@ SHA256 85532897267c67e68c63138eff490f67a70fe7f7b56cb9fa376b43508428a86b
 Replaced the flight road and arrows with takeoff and landing decks, open air at 305–390 m, gold edge markers and a lower city of 120 buildings. Baked together with the floating islands in the district mesh, 5436 triangles within the 6000 cap. No changes to flight speed, camera, controls, provisional timing, profiles or Graphics Test route.
 
 82 headless checks passed including platform and rooftop clearance, camera rays, flight continuity and touchdown, replay, recovery and touch. Median six-flyer view update over five warm 400-sample batches was 129.81 us in 0.38 and 132.19 us in 0.39. Overlapping ranges, no GPU inference. Godot 4.8 stable, JDK 17, SDK 36, APK v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Rendered QA pending. Inspect altitude, group readability and Skybreak gates, then compare two consecutive S21 FE Graphics Tests. Next candidate is a distinct starting street and launch markings that retain charge contrast.
+
+## Android 0.40 | 2026-12-30
+
+[Fatebreakers-0.40-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-844c714e6c9c819190f290c9fdff7509_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-844c714e6c9c819190f290c9fdff7509_ff42dff4b4d081919d9fd54f2d291234
+SHA256 44d965c2afc872d6ea16607dfaeb19dd1e9cad68822f569f9a4d45742ff2eb21
+27780813 bytes. Separate trial40 with fresh debug key. Retain previous app and transfer profile before racing. Clips stay local.
+
+Baked a city street, crossings, launch bays, viaduct and lit windows into the starting district (4684 triangles under 6000). Crimson brackets identify the player's bay. Each lock adds two lights beside the player until 1.25 seconds after release. Recorded early launches use the same light state. Camera, provisional timing windows, profile and Graphics Test route unchanged.
+
+83 headless checks passed including street clearance, zero through three lock light counts and cleanup, 12/13.44/14.88/16.32 m launch distances, checkpoint recovery, touch and replay. Five warm 600-tick perfect starts gave medians of 109.78 us/tick in 0.39 and 116.29 in 0.40. Ranges overlap. No GPU or device inference. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets verified. Pending rendered phone QA. Check charge timing and street contrast in live trial separately from two consecutive Galaxy Graphics Tests. Next candidate is improving character identity at close range with original cosmetic hair and facial silhouettes while preserving the rig.
