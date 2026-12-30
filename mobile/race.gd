@@ -1192,8 +1192,38 @@ func _ready():
 		toggle_replay()
 		advance(.016)
 		assert(course_map.wind_start==310 and gates.visible)
+		var pulse = playing.find_custom(func(f): return f[5].x>.12 and f[5].y>0.)
+		assert(pulse>0)
+		display_clip(pulse)
+		assert(drive_fx.visible and drive_fx.multimesh.visible_instance_count==36)
+		var drive_view = camera.fov
+		var origin_fx = drive_fx.position
+		display_clip(0)
+		assert(not drive_fx.visible)
+		display_clip(pulse)
+		assert(drive_fx.visible and drive_fx.position==origin_fx and camera.fov==drive_view)
+		display_clip(playing.size()-1)
+		assert(not drive_fx.visible)
+		print("PASS: saved Overdrive timing, reverse seek and finish cleanup")
 		toggle_replay()
 		assert(not gates.visible and not storm)
+		var original_frames = frames
+		frames = [original_frames.back().slice(0,5)]
+		assert(save_clip("legacy") and load_clip("legacy")==frames)
+		frames[0].append(Vector2(NAN,1.))
+		assert(save_clip("legacy") and load_clip("legacy").is_empty())
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(clip_path("legacy")))
+		frames = original_frames
+		for meter_fx in [40.,100.,150.,200.,250.,300.,350.]:
+			var field_fx = [meter_fx,meter_fx,meter_fx,meter_fx,meter_fx,meter_fx]
+			render_race(field_fx,0.,1,Vector2(.12,4.88))
+			assert(drive_fx.visible and camera.fov>80. and not launch_fx.visible)
+			render_race(field_fx,0.,1,Vector2(1.,4.))
+			assert(drive_fx.visible and drive_fx.multimesh.visible_instance_count==20)
+			render_race(field_fx,1.,3,Vector2(1.,4.))
+			assert(not drive_fx.visible and cinematic.visible)
+		render_race()
+		print("PASS: terrain transitions, awakening priority, legacy frames and invalid clock")
 		splits.reload()
 		assert(splits.best.size()==3 and not splits.visible)
 		var previous_record = splits.best["0"]
@@ -1345,8 +1375,12 @@ func load_clip(slot):
 	if typeof(data) != TYPE_ARRAY or data.is_empty() or data.size() > 3000: return []
 	var seen = false
 	for frame in data:
-		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4,5]: return []
-		if frame.size()==5 and (typeof(frame[4])!=TYPE_INT or frame[4] not in [0,1,3]): return []
+		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4,5,6]: return []
+		if frame.size()==6:
+			var clock = frame[5]
+			if typeof(clock)!=TYPE_VECTOR2 or not clock.is_finite(): return []
+			if clock.x<0 or clock.y<0 or clock.x+clock.y>7.001: return []
+		if frame.size()>=5 and (typeof(frame[4])!=TYPE_INT or frame[4] not in [0,1,3]): return []
 		if frame.size()>=4 and (typeof(frame[3])!=TYPE_INT or frame[3] not in [0,140,310,240]): return []
 		if typeof(frame[0]) != TYPE_ARRAY or frame[0].size()!=6: return []
 		for d in frame[0]:
@@ -1486,8 +1520,8 @@ func jump_moment():
 func display_clip(index):
 	var frame = playing[index]
 	title.text = "REPLAY    /    " + frame[2]
-	var look = frame[4] if frame.size()==5 else int(awakened and (moment<0 or index>=moment))
-	render_race(frame[0],frame[1],look)
+	var look = frame[4] if frame.size()>=5 else int(awakened and (moment<0 or index>=moment))
+	render_race(frame[0],frame[1],look,frame[5] if frame.size()==6 else Vector2.ZERO)
 	cursor = index+1
 	playhead.value = cursor
 	hold_tick = slow
@@ -1648,6 +1682,14 @@ func setup_launch_fx():
 	strip.material = paint
 	pool.mesh = strip
 	pool.instance_count = 36
+	var drive_pool := MultiMesh.new()
+	drive_pool.transform_format = MultiMesh.TRANSFORM_3D
+	drive_pool.use_colors = true
+	drive_pool.mesh = strip
+	drive_pool.instance_count = 36
+	drive_fx.multimesh = drive_pool
+	drive_fx.hide()
+	add_child(drive_fx)
 	launch_fx.multimesh = pool
 	add_child(launch_fx)
 	launch_fx.hide()
@@ -1887,7 +1929,7 @@ func recover_pause():
 			if tick==trigger: press()
 			step(1./Engine.physics_ticks_per_second)
 			if dist[0]>=275:
-				frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state()])
+				capture_frame()
 			if results.size()==6: break
 		if trigger==ticks: press()
 		update_pace()
@@ -2096,6 +2138,64 @@ func step(dt):
 		show_course()
 		title.text = "%s    /    #%d    /    %.2f s" % ["04 UNDERTOW" if tide else "03 SKYBREAK" if sky else "02 HEADWIND" if storm else "01 ASCENSION",results.find(0)+1,player_time]
 
+# A fixed pool of crimson strips follows the course. Replay timing is
+# independent of the current build, rank, playback speed and seek order.
+var drive_fx := MultiMeshInstance3D.new()
+
+func drive_clock() -> Vector2:
+	if boost<=.00001 or dist[0]>=400.: return Vector2.ZERO
+	return Vector2(maxf(0.,5.+ranks[4]*.2-boost),boost)
+
+func capture_frame():
+	frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state(),drive_clock()])
+
+func show_drive(d: float, clock: Vector2, remaining: float):
+	drive_fx.visible = remaining<=0. and clock.y>0. and d<400.
+	if not drive_fx.visible: return
+	launch_fx.hide()
+	var age := clock.x
+	var fade := smoothstep(0.,.35,clock.y)
+	var punch := smoothstep(0.,.12,age)*(1.-smoothstep(.12,.65,age))*fade
+	camera.fov += 7.*punch
+	var player = fighters[0]
+	var pool := drive_fx.multimesh
+	drive_fx.position = player.position
+	var swim := smoothstep(197.,203.,d)*(1.-smoothstep(297.,303.,d))
+	var flight := smoothstep(299.,305.,d)
+	var length := (2.9+flight*1.4+1.2*punch)*smoothstep(0.,.22,age)
+	var center: Vector3 = point(d)
+	var pitch := atan2(center.y-point(maxf(0.,d-1.)).y,1.)
+	# Expanding segmented pressure ring normal to the direction of travel.
+	var ring := Basis(Vector3.RIGHT,pitch)
+	for i in (16 if punch>.001 else 0):
+		var angle := TAU*i/16.+age*1.8
+		var axis := ring*Basis(Vector3.BACK,angle)
+		var offset := axis.y*(.46+1.16*smoothstep(0.,.55,age))+ring.z*age*2.3
+		var size := Vector3(.42,.065,.045)*maxf(.001,punch)
+		pool.set_instance_transform(20+i,Transform3D(axis*Basis.from_scale(size),offset))
+		pool.set_instance_color(20+i,Color("ffbf99") if i%4==0 else Color("ff1747"))
+	pool.visible_instance_count = 36 if punch>.001 else 20
+	# Two tapered wakes, with low spray in water and wider flight contrails.
+	for side in [-1,1]:
+		var last := Vector3(side*.31,.09,0)
+		for i in 10:
+			var u := (i+1)*.1
+			var lag := length*u
+			var wave := sin(8.*u-age*12.+side)
+			var tip: Vector3 = point(maxf(0.,d-lag))-center
+			tip.x = side*(.31+u*(.21+.34*flight+.4*swim)+wave*.06*u)
+			tip.y += .09+u*(.13*wave+.17*flight)+swim*absf(wave)*.13
+			var delta := tip-last
+			var axis := Basis.IDENTITY
+			if delta.length_squared()>.000001:
+				axis = Basis.looking_at(delta,Vector3.UP)
+			var width := (.13+.055*punch)*(1.-.82*u)*fade
+			var size := Vector3(width,width*.74,maxf(.001,delta.length()*1.08))
+			var slot := i+(10 if side>0 else 0)
+			pool.set_instance_transform(slot,Transform3D(axis*Basis.from_scale(size),(tip+last)*.5))
+			pool.set_instance_color(slot,Color("ffbd8b").lerp(Color("ed033a"),minf(1.,u*2.)))
+			last = tip
+
 func mantle_state():
 	if not awakened: return 0
 	return 3 if (running and (surge or boost>0)) else 1
@@ -2137,7 +2237,7 @@ func track_field(positions):
 	camera.look_at(focus)
 	camera.fov = lerpf(75.,54.,weight)
 
-func render_race(positions = dist, remaining = reveal, look = -1):
+func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO):
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
@@ -2150,6 +2250,7 @@ func render_race(positions = dist, remaining = reveal, look = -1):
 	launch_fx.hide()
 	if running and cursor<0 and remaining<=0 and positions[0]<20. and elapsed_ticks<2*Engine.physics_ticks_per_second:
 		frame_start()
+	show_drive(positions[0],drive_clock() if running and cursor<0 else recorded,remaining)
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
@@ -2194,7 +2295,7 @@ func advance(dt):
 		update_pace()
 		guide()
 		if dist[0] >= 275:
-			frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state()])
+			capture_frame()
 		if not running:
 			if not save_clip("finish"): summary.text = "Could not save the finish replay."
 			if surge and memory_frames.is_empty():
