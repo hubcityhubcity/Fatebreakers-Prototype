@@ -69,7 +69,7 @@ func check():
 	quit()
 
 func snapshot(g):
-	return [g.attempts,g.locks,g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
+	return [g.camera.global_transform,g.fighters[0].torso.global_transform,g.launch_fx.visible,g.attempts,g.locks,g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
 
 func check_launch():
 	for level in 4:
@@ -80,8 +80,26 @@ func check_launch():
 		for i in 600:
 			if i in [132,348,510] and g.launch_level()<level: g.lock_start()
 			g.advance(1./60)
+			var f = g.fighters[0]
+			if i>=60:
+				for side in 2:
+					var sole = f.limbs[side][4].to_global(Vector3(0,-.07,0))
+					assert(absf(sole.y)<.001 and absf(sole.z+(2*side-1)*.26)<.001)
+			var uv = g.camera.unproject_position(f.position)/root.get_visible_rect().size
+			assert(uv.y>.36 and uv.y<.63 and uv.x>.25 and uv.x<.75)
+			assert(g.launch_fx.visible==(g.launch_level()>0))
+			if g.launch_fx.visible: assert(g.launch_fx.multimesh.visible_instance_count==g.launch_level()*12)
+			if i==350:
+				var view = g.camera.global_transform
+				var body = f.torso.global_transform
+				g.pause_trial()
+				g.advance(1./60)
+				assert(view==g.camera.global_transform and body==f.torso.global_transform)
+				g.resume_trial()
+		print("PASS: planted charge, camera, pause and lock effects ",level)
 		assert(g.launch_level()==level and g.race_time==0. and not g.used)
 		for i in 120: g.advance(1./60)
+		assert(not g.launch_fx.visible and g.camera.fov==75.)
 		var distance = g.dist[0]
 		assert(is_equal_approx(distance,12.*(1.+level*.12)))
 		g.advance(1./60)
