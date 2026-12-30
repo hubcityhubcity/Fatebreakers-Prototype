@@ -131,6 +131,8 @@ func check_launch():
 			var uv = g.camera.unproject_position(f.position)/root.get_visible_rect().size
 			assert(uv.y>.36 and uv.y<.63 and uv.x>.25 and uv.x<.75)
 			assert(g.launch_fx.visible==(g.launch_level()>0))
+			assert(g.grid_lights.visible==(g.launch_level()>0))
+			if g.grid_lights.visible: assert(g.grid_lights.multimesh.visible_instance_count==g.launch_level()*2)
 			if g.launch_fx.visible: assert(g.launch_fx.multimesh.visible_instance_count==g.launch_level()*12)
 			if i==350:
 				var view = g.camera.global_transform
@@ -142,7 +144,7 @@ func check_launch():
 		print("PASS: planted charge, camera, pause and lock effects ",level)
 		assert(g.launch_level()==level and g.race_time==0. and not g.used)
 		for i in 120: g.advance(1./60)
-		assert(not g.launch_fx.visible and g.camera.fov==75.)
+		assert(not g.grid_lights.visible and not g.launch_fx.visible and g.camera.fov==75.)
 		var distance = g.dist[0]
 		assert(is_equal_approx(distance,12.*(1.+level*.12)))
 		g.advance(1./60)
