@@ -1655,7 +1655,13 @@ var charge = ProgressBar.new()
 
 # One second to get ready, then three sweeps, each with one attempt.
 const START_SECONDS = 10
-const TARGET_HALF = .10
+# Fraction of a three-second sweep on each side of center.
+const TARGET_HALF = [.10, 12./180., 8./180.]
+var zone := ColorRect.new()
+
+func in_target(slot: int, phase: float) -> bool:
+	return absf(phase-.5)<=TARGET_HALF[slot]+.000001
+
 var attempts := 0
 var locks := 0
 var lock_button := Button.new()
@@ -1746,10 +1752,7 @@ func setup_launch(hud):
 	rail.offset_bottom = 152
 	rail.color = Color("211737")
 	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var zone := ColorRect.new()
 	rail.add_child(zone)
-	zone.position.x = 600*(.5-TARGET_HALF)
-	zone.size = Vector2(1200*TARGET_HALF,30)
 	zone.color = Color("13caa1")
 	zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rail.add_child(needle)
@@ -1764,7 +1767,7 @@ func lock_start():
 	var bit := 1<<slot
 	if attempts&bit: return
 	attempts |= bit
-	if absf(sweep_time()/3.-slot-.5)<=TARGET_HALF+.000001:
+	if in_target(slot,sweep_time()/3.-slot):
 		locks |= bit
 		render_race()
 	show_launch()
@@ -1774,8 +1777,11 @@ func show_launch():
 	var slot := maxi(0,floori(t/3.))
 	var bit := 1<<slot
 	var phase := maxf(0.,t/3.-slot)
-	var hit := absf(phase-.5)<=TARGET_HALF+.000001
-	var spent := (attempts&bit)!=0 or phase>.5+TARGET_HALF+.000001
+	var half_width: float = TARGET_HALF[slot]
+	zone.position.x = 600*(.5-half_width)
+	zone.size = Vector2(1200*half_width,30)
+	var hit := in_target(slot,phase)
+	var spent := (attempts&bit)!=0 or phase>.5+half_width+.000001
 	needle.position.x = phase*600.-5.
 	needle.color = Color("ffda72") if hit else Color.WHITE
 	lock_button.disabled = t<0. or spent
@@ -1912,7 +1918,7 @@ func recover_pause():
 	for slot in 3:
 		var elapsed := 9.-float(countdown)/Engine.physics_ticks_per_second
 		if tried&(1<<slot) and elapsed<slot*3.: return
-		if hit_mask&(1<<slot) and elapsed+.000001<slot*3.+1.2: return
+		if hit_mask&(1<<slot) and elapsed+.000001<slot*3.+1.5-3.*TARGET_HALF[slot]: return
 	if had_surge and not awakened: return
 	rebuilding_race = true
 	open_selector()
