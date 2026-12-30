@@ -405,3 +405,22 @@ SHA256 e5984c223f0a59760f05f8c5cd0ab3695ee6a2dd95e0f712ec03722d88b9341c
 Visual exertion follows distance on all six rigs. Running shoulders round and swings shorten, swim kicks weaken and airborne elbows and knees bend. Overdrive uses its live or recorded clock to recover form and ease back. No stamina penalty, profile or replay format change. Climb contacts, provisional charge timing, directed cameras and Graphics Test route unchanged.
 
 93 headless checks passed including recovery, reverse seeking, rival isolation, charge and legacy clips. Supplemental comparison to 0.46 matched 2406 root transforms plus running/climbing ankles and climbing/swimming hands. Ten warm alternating 400-sample batches gave median 122.39 vs 130.08 microseconds per six poses. Ranges overlap. No GPU or device inference. Godot 4.8 stable, SDK36, JDK21. Verified v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and assets. ADB unavailable after export. Pending two Galaxy Graphics Tests and review of Overdrive around 75 m or 350 m in live race and replay. Next candidate is post-finish breathing and recovery with replay-safe timing.
+
+## Permanent character roadmap and 0.47 audit | 2026-12-30
+
+William liked the African American hairstyles and requested broader representation and fully developed male and female options. The current prototype uses a single shared rig and base body. Six face presets bundle jaw, cheek, eye, lip and nose choices. Six tones, six hairstyles, three physiques, three heights and three running styles are independently selectable. Both playable models do not yet exist. No dual-model QA claim.
+
+1. Develop male and female models with equivalent detail on the shared traversal rig. Keep physique, height, movement personality and appearance independent of gender and stats. Preserve existing characters, transfer codes and recorded identity. Start with model selection and silhouette comparisons.
+2. Preserve and expand short coils, afros, fades, locs, braided rows and puffs. Add straight, wavy, curly and coily textures with short, medium, long and tied options across genders. Provide a broader tone range and independent facial controls for eyes, lips, nose, jaw and cheeks. Support combinations reflecting mixed heritage without ethnicity locks or stereotypes. Basic representation stays free.
+3. Verify both models across all body sizes, outfits, hair, terrain contacts, camera angles, pauses, replay, transformations, scars, power-linked aura, earned clothing and rebirth marks. Compare race results with identical inputs and verify equal opportunities, no gender-based performance modifiers. Check clipping and frame pacing on device. Retain post-finish breathing and recovery on the roadmap.
+
+## Android 0.48 | 2026-12-30
+
+[Fatebreakers-0.48-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-3fe532ecc3cc819180a1db5a3b8b306e_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-3fe532ecc3cc819180a1db5a3b8b306e_ff42dff4b4d081919d9fd54f2d291234
+SHA256 aee4ae4c412c61a3596906cd3c2a21b8fa0d8aaaa9ebf260b95a9e50e0d4f934
+27797197 bytes. Separate trial48 with temporary debug key. Keep prior installation and restore before racing. Source through ba4cd79fab8810531cca05a83455ac1ad354adfb.
+
+William found 0.47 still too easy. Provisional 10-second start retains one ready second and three 3-second sweeps. Centers 2.5/5.5/8.5 s. At 60 Hz the actual accepted tick counts dropped from 37/25/17 to 29/13/5 (483/217/83 ms). Middle rail speeds 200/300/400 logical pixels per second with slower outer travel. First press consumes the opportunity. Early or late costs one earned lock down to zero, skipping keeps banked locks. Remaining sweeps still count. No added hidden path or player hint. Eligibility is not implemented. Fixed full camera blend rounding for exact pause restore.
+
+94 clean headless passes including all 540 positions, touch at three widths, early/late loss, duplicate rejection, interrupted charge and replay. Two-second launch distances remain 12/13.44/14.88/16.32 m. Supplemental reload after second miss recovered to one on third. Ten warm 600-tick HUD batches showed median 7.13 vs 6.86 microseconds per update with overlapping ranges. No device inference. Godot 4.8 stable, SDK36, JDK21. Verified signatures v2/v3, alignment, archive, ARM64, launcher, landscape, icon and assets. Pending Galaxy tap feel and missed lock feedback. Next follow character roadmap above.
