@@ -1619,7 +1619,79 @@ var lights = []
 var coach = Label.new()
 var charge = ProgressBar.new()
 
+# One second to get ready, then three sweeps, each with one attempt.
+const START_SECONDS = 10
+const TARGET_HALF = .10
+var attempts := 0
+var locks := 0
+var lock_button := Button.new()
+var rail := ColorRect.new()
+var needle := ColorRect.new()
+
+func launch_level() -> int:
+	return (locks&1)+((locks>>1)&1)+((locks>>2)&1)
+
+func sweep_time() -> float:
+	return 9.-float(start_ticks)/Engine.physics_ticks_per_second
+
+func setup_launch(hud):
+	hud.add_child(lock_button)
+	lock_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	lock_button.offset_left = -440
+	lock_button.offset_right = -56
+	lock_button.offset_top = -150
+	lock_button.offset_bottom = -50
+	lock_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	lock_button.add_theme_font_size_override("font_size",28)
+	lock_button.pressed.connect(lock_start)
+	lock_button.hide()
+	hud.add_child(rail)
+	rail.set_anchors_preset(Control.PRESET_CENTER)
+	rail.offset_left = -300
+	rail.offset_right = 300
+	rail.offset_top = 122
+	rail.offset_bottom = 152
+	rail.color = Color("211737")
+	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var zone := ColorRect.new()
+	rail.add_child(zone)
+	zone.position.x = 600*(.5-TARGET_HALF)
+	zone.size = Vector2(1200*TARGET_HALF,30)
+	zone.color = Color("13caa1")
+	zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rail.add_child(needle)
+	needle.size = Vector2(10,54)
+	needle.position.y = -12
+	needle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rail.hide()
+
+func lock_start():
+	if not running or pause_screen.visible or start_ticks<=0 or sweep_time()<0.: return
+	var slot := floori(sweep_time()/3.)
+	var bit := 1<<slot
+	if attempts&bit: return
+	attempts |= bit
+	if absf(sweep_time()/3.-slot-.5)<=TARGET_HALF+.000001: locks |= bit
+	show_launch()
+
+func show_launch():
+	var t := sweep_time()
+	var slot := maxi(0,floori(t/3.))
+	var bit := 1<<slot
+	var phase := maxf(0.,t/3.-slot)
+	var hit := absf(phase-.5)<=TARGET_HALF+.000001
+	var spent := (attempts&bit)!=0 or phase>.5+TARGET_HALF+.000001
+	needle.position.x = phase*600.-5.
+	needle.color = Color("ffda72") if hit else Color.WHITE
+	lock_button.disabled = t<0. or spent
+	lock_button.text = "GET READY" if t<0. else ("TAP NOW" if hit else "LOCK CHARGE")
+	if spent: lock_button.text = "LOCKED" if locks&bit else "MISSED"
+	for i in 3:
+		lights[i].color = Color("62ffd3") if locks&(1<<i) else Color("ff5369") if i<slot or (i==slot and spent) else Color("554976")
+	coach.text = "Tap in green. One try per sweep.\n%d / 3 locked    •    Launch in %.1f s" % [launch_level(),maxf(.1,9.-t)]
+
 func setup_start(hud):
+	setup_launch(hud)
 	hud.add_child(coach)
 	coach.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	coach.offset_left = 56
@@ -1696,7 +1768,7 @@ func setup_pause(hud):
 	resume_button.text = "RESUME TRIAL"
 	resume_button.pressed.connect(resume_trial)
 
-# Reconstruct an interrupted offline trial from its fixed ticks and only input.
+# Reconstruct an interrupted offline trial from its fixed ticks and recorded inputs.
 # The profile includes the finish count, so a completed run cannot be claimed twice.
 const CHECKPOINT = "user://paused_v1.txt"
 var elapsed_ticks = 0
@@ -1709,6 +1781,7 @@ func forget_pause():
 
 func save_pause():
 	var body = "%s|%d|%d|%d|%d|%d" % [profile_code(),selected_trial(),start_ticks,elapsed_ticks,activation_tick,int(surge)]
+	body += "|%d|%d" % [attempts,locks]
 	var path = ProjectSettings.globalize_path(CHECKPOINT)
 	var out = FileAccess.open(path+".tmp",FileAccess.WRITE)
 	if not out: return false
@@ -1725,9 +1798,9 @@ func recover_pause():
 	var raw = source.get_as_text() if source.get_length()<=256 else ""
 	source.close()
 	var fields = raw.split("|")
-	if fields.size()!=7 or fields[0]!=profile_code(): return
-	if str("|".join(fields.slice(0,6)).hash())!=fields[6]: return
-	for i in range(1,6):
+	if fields.size() not in [7,9] or fields[0]!=profile_code(): return
+	if str("|".join(fields.slice(0,fields.size()-1)).hash())!=fields[-1]: return
+	for i in range(1,fields.size()-1):
 		if not fields[i].is_valid_int() or fields[i].length()>5: return
 	var index = int(fields[1])
 	var countdown = int(fields[2])
@@ -1735,9 +1808,16 @@ func recover_pause():
 	var trigger = int(fields[4])
 	var had_surge = int(fields[5])
 	if index<0 or index>=UNLOCK_AT.size() or finishes<UNLOCK_AT[index]: return
-	if countdown<0 or countdown>180 or ticks<0 or ticks>6000: return
+	if countdown<0 or countdown>START_SECONDS*Engine.physics_ticks_per_second or ticks<0 or ticks>6000: return
 	if trigger< -1 or trigger>ticks or had_surge not in [0,1]: return
 	if countdown>0 and (trigger>=0 or ticks>0): return
+	var tried := int(fields[6]) if fields.size()==9 else 0
+	var hit_mask := int(fields[7]) if fields.size()==9 else 0
+	if tried<0 or tried>7 or hit_mask<0 or (hit_mask & tried)!=hit_mask: return
+	for slot in 3:
+		var elapsed := 9.-float(countdown)/Engine.physics_ticks_per_second
+		if tried&(1<<slot) and elapsed<slot*3.: return
+		if hit_mask&(1<<slot) and elapsed+.000001<slot*3.+1.2: return
 	if had_surge and not awakened: return
 	rebuilding_race = true
 	open_selector()
@@ -1745,6 +1825,8 @@ func recover_pause():
 	if had_surge: awakened = false
 	tap_action()
 	start_ticks = countdown
+	attempts = tried
+	locks = hit_mask
 	if countdown==0:
 		action.disabled = false
 		action.text = "CRIMSON OVERDRIVE"
@@ -1771,7 +1853,7 @@ func pause_trial():
 	var state = "Overdrive ready"
 	if used: state = "Overdrive spent"
 	if boost>0: state = "Overdrive    /    %.2f s left" % boost
-	if start_ticks>0: state = "Starting lights"
+	if start_ticks>0: state = "Launch   %d / 3 locked" % launch_level()
 	if reveal>0: state = "Limit Breaker"
 	pause_status.text = "%s    /    PAUSED\n%d m    •    %.2f s\n%s" % [TRIAL_NAMES[selected_trial()],dist[0],player_time if dist[0]>=400 else race_time,state]
 	if not test and not rebuilding_race and not save_pause():
@@ -1804,7 +1886,7 @@ func tap_action():
 		return
 	press()
 	if not running: return
-	start_ticks = 3 * Engine.physics_ticks_per_second
+	start_ticks = START_SECONDS * Engine.physics_ticks_per_second
 	action.disabled = true
 	clock_label.hide()
 	pace_label.hide()
@@ -1819,16 +1901,23 @@ func guide():
 	var seconds = ceili(float(start_ticks)/Engine.physics_ticks_per_second)
 	for i in 3:
 		lights[i].visible = visible_now and (seconds>0 or race_time<.5)
-		lights[i].color = Color("62ffd3") if seconds==0 else Color("ff315d" if i<=3-seconds else "514764")
+		lights[i].color = Color("62ffd3") if locks&(1<<i) else Color("554976")
 	coach.visible = visible_now
 	charge.visible = visible_now and boost>0
-	if not visible_now: return
+	if not visible_now:
+		rail.hide()
+		lock_button.hide()
+		return
+	rail.visible = visible_now and seconds>0
+	lock_button.visible = rail.visible
+	if running and cursor<0: action.visible = seconds==0 and reveal<=0
 	if seconds>0:
-		action.text = "START IN %d" % seconds
-		coach.text = "You’re red. Your fighter races automatically.\nTap Crimson Overdrive once after the start."
+		show_launch()
 	elif boost>0:
 		charge.value = boost
 		coach.text = "OVERDRIVE    /    +85%% speed\nActivated at %.1f m" % splits.activation
+	elif race_time<2. and launch_level()>0 and dist[0]<50.:
+		coach.text = "Launch boost   +%d%%\nCrimson Overdrive ready" % (12*launch_level())
 	elif used:
 		coach.text = "Overdrive spent. Finish to earn a training point." if finishes==0 else ""
 	elif storm and dist[0]<wind_start()+60:
@@ -1860,6 +1949,8 @@ func press():
 	edit_stats.hide()
 	transfer.hide()
 	splits.reset()
+	attempts = 0
+	locks = 0
 	elapsed_ticks = 0
 	reveal = 0.
 	activation_tick = -1
@@ -1898,6 +1989,7 @@ func step(dt):
 		if wind_at(dist[i]) and (i!=0 or boost<=0): speed *= .5 if tide else .6
 		if i==0:
 			speed *= 1.0 + .02*ranks[int(dist[0]/100)]
+			if elapsed_ticks<=2*Engine.physics_ticks_per_second: speed *= 1.+.12*launch_level()
 			if boost>0: speed *= 1.85
 			if surge: speed *= 1.45
 		var before = dist[i]
@@ -2004,7 +2096,7 @@ func render_race(positions = dist, remaining = reveal, look = -1):
 	track_field(positions)
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
-	action.visible = remaining <= 0 and cursor < 0
+	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
 	halo.visible = remaining > 0
 	if remaining > 0:
 		var phase = 1.0 - remaining / 2.5
