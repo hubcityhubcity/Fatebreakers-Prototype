@@ -1235,6 +1235,7 @@ func _ready():
 			for i in 6: assert(fighters[i].torso.get_child(0).mesh==identities[i])
 		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
 		check_heights()
+		check_effort()
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
@@ -2775,10 +2776,12 @@ func track_field(positions):
 	camera.fov = lerpf(75.,54.,weight)
 
 func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO, launch := Vector2i(-1,0)):
+	var clock: Vector2 = drive_clock() if running and cursor<0 else recorded
+	var recovery := smoothstep(0.,.28,clock.x)*smoothstep(0.,.55,clock.y)
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
-		f.pose(positions[i],remaining if i==0 else 0.)
+		f.pose(positions[i],remaining if i==0 else 0.,recovery if i==0 else 0.)
 	if look<0: look = mantle_state()
 	fighters[0].pose_mantle(positions[0],remaining,look>0,look==3)
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
@@ -2790,7 +2793,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 	if running and cursor<0 and remaining<=0 and positions[0]<20. and elapsed_ticks<2*Engine.physics_ticks_per_second:
 		frame_start()
 	elif launch.x>=0: frame_start(launch)
-	show_drive(positions[0],drive_clock() if running and cursor<0 else recorded,remaining)
+	show_drive(positions[0],clock,remaining)
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
@@ -2874,3 +2877,22 @@ func check_heights():
 	apply_look(0)
 	render_race()
 	print("PASS: three heights and 108 palm/sole targets")
+
+func check_effort():
+	var f = fighters[0]
+	for d in [82.,151.,274.,369.]:
+		var field = [d,d,d,d,d,d]
+		render_race(field,0.,0)
+		var normal = [f.torso.transform,f.limbs[0][3].transform,f.limbs[0][0].transform,f.limbs[0][1].transform]
+		var rival = fighters[1].limbs[0][3].global_transform
+		var root_pose = f.global_transform
+		render_race(field,0.,0,Vector2(1.,4.))
+		assert(root_pose==f.global_transform and rival==fighters[1].limbs[0][3].global_transform)
+		if d==82.: assert(f.torso.rotation.x>normal[0].basis.get_euler().x+.12)
+		if d==151.: assert(normal[1]==f.limbs[0][3].transform)
+		if d==274.: assert(normal[2]!=f.limbs[0][0].transform and normal[1]==f.limbs[0][3].transform)
+		if d==369.: assert(normal[1]!=f.limbs[0][3].transform and normal[3]!=f.limbs[0][1].transform)
+		render_race([0.,0.,0.,0.,0.,0.],0.,0)
+		render_race(field,0.,0,Vector2(5.,0.))
+		assert(normal==[f.torso.transform,f.limbs[0][3].transform,f.limbs[0][0].transform,f.limbs[0][1].transform])
+	print("PASS: effort, Overdrive recovery, opponent isolation, contact and reverse seek")
