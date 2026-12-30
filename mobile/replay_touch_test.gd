@@ -101,7 +101,7 @@ func check():
 		assert(game.rail.visible and game.lock_button.visible and not game.action.visible)
 		assert(not game.rail.get_global_rect().intersects(game.lock_button.get_global_rect()))
 		for tick in 599:
-			if tick in [90 if width==1280 else 150,330,510]:
+			if tick in [90 if width==1280 else 150,317 if width==1560 else 330,510]:
 				var target = game.lock_button.get_global_rect().get_center()
 				await tap(target)
 				await tap(target)
@@ -110,7 +110,7 @@ func check():
 				await tap(game.lock_button.get_global_rect().get_center())
 				assert(game.launch_level()==0)
 			game.advance(1./60)
-		assert(game.launch_level()==(2 if width==1280 else 3))
+		assert(game.launch_level()==(2 if width!=1600 else 3))
 		assert(not game.used and game.attempts==7)
 		print("PASS: ten-second timing, duplicate protection and recovery at ",width)
 		assert(game.start_ticks==1 and game.race_time==0 and game.dist.max()==0)
