@@ -86,6 +86,7 @@ func profile_code():
 
 # Keep race checkpoint identity independent of cosmetic edits.
 func look_prefix(value: int) -> String:
+	if value>=1944: return "FB7-%04d-" % value
 	if value>=648: return "FB6-%04d-" % value
 	return "%s-%03d-" % ["FB4" if value<216 else "FB5",value]
 
@@ -100,12 +101,12 @@ func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
 	var incoming = appearance
-	if code.begins_with("FB4-") or code.begins_with("FB5-") or code.begins_with("FB6-"):
+	if code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-"]:
 		if code.length()<14 or code.length()>144: return false
 		var body = code.left(-5)
 		if code!=body+"-%04d" % (body.hash() % 10000): return false
-		incoming = int(body.substr(4,4 if code.begins_with("FB6-") else 3))
-		if incoming<0 or incoming>=1944 or not body.begins_with(look_prefix(incoming)): return false
+		incoming = int(body.substr(4,4 if code.left(4) in ["FB6-","FB7-"] else 3))
+		if incoming<0 or incoming>=5832 or not body.begins_with(look_prefix(incoming)): return false
 		code = body.substr(look_prefix(incoming).length())
 	var parts = code.split("-")
 	var records = {}
@@ -219,7 +220,7 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste a profile code (FB1–FB6)"
+	entry.placeholder_text = "Paste a profile code (FB1–FB7)"
 	entry.max_length = 144
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
@@ -264,7 +265,7 @@ func load_snapshot(path):
 	var flag = cfg.get_value("trial","awakened",false)
 	if typeof(flag)!=TYPE_BOOL: return false
 	var look = cfg.get_value("trial","appearance",appearance)
-	if typeof(look)==TYPE_INT and look>=0 and look<1944: appearance = look
+	if typeof(look)==TYPE_INT and look>=0 and look<5832: appearance = look
 	# Restore missing records from the atomic profile snapshot.
 	var records = unpack_records(cfg.get_value("trial","records",""))
 	splits.best.merge(records,false)
@@ -569,9 +570,9 @@ func setup_wardrobe():
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size",24)
 	panel.add_child(heading)
-	for i in 6:
+	for i in 7:
 		var button := Button.new()
-		button.custom_minimum_size.y = 68
+		button.custom_minimum_size.y = 58
 		button.add_theme_font_size_override("font_size",24)
 		button.pressed.connect(cycle_look.bind(i))
 		look_buttons.append(button)
@@ -615,8 +616,10 @@ func cycle_look(index: int):
 	else:
 		show_stride = index>=4
 		portrait_cam.position = Vector3(-1.18,500.12,-4.55) if show_stride else Vector3(-.62,500.64,-2.15)
-		if index==5:
-			draft = (draft+648)%1944
+		if index==6:
+			draft = (draft+1944)%5832
+		elif index==5:
+			draft = (draft/1944)*1944+(draft+648)%1944
 		elif index==4:
 			draft = (draft/648)*648+(draft+216)%648
 		elif index>=0:
@@ -627,12 +630,14 @@ func cycle_look(index: int):
 		model.build(COLORS[0],0,draft)
 		add_child(model)
 		model.position = Vector3(0,500,0)
+	if not show_stride: portrait_cam.position.y = 500.64+model.rise
 	model.rotation.y = [0.,.8,PI,-.8][angle_index]
 	look_buttons[0].text = "Face    %d / 6     ›" % (draft%6+1)
 	look_buttons[1].text = "Hair    %s     ›" % HAIR[(draft/6)%6]
 	look_buttons[2].text = "Skin tone    %d / 6     ›" % ((draft/36)%6+1)
 	look_buttons[4].text = "Run style    %s     ›" % ["Balanced","Drive","Glide"][(draft/216)%3]
-	look_buttons[5].text = "Build    %s     ›" % ["Classic","Lean","Broad"][draft/648]
+	look_buttons[5].text = "Build    %s     ›" % ["Classic","Lean","Broad"][(draft/648)%3]
+	look_buttons[6].text = "Height    %s     ›" % ["Standard","Short","Tall"][draft/1944]
 	if show_stride: preview_stride(0.)
 	look_buttons[3].text = "Rotate    •    " + ["Front","Left","Back","Right"][angle_index]
 
@@ -1229,6 +1234,7 @@ func _ready():
 			render_race([at,at,at,at,at,at],1.25 if at==300. else 0.,3)
 			for i in 6: assert(fighters[i].torso.get_child(0).mesh==identities[i])
 		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
+		check_heights()
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
@@ -1802,7 +1808,7 @@ func save_clip(slot, samples = frames):
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(4 if appearance>=648 else 3 if appearance>=216 else 2)
+	file.store_32(5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
 	file.store_32(appearance)
 	file.store_var(samples, false)
 	file.flush()
@@ -1816,9 +1822,9 @@ func load_clip(slot):
 	var file = FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
 	var version = file.get_32()
-	if version not in [1,2,3,4]: return []
+	if version not in [1,2,3,4,5]: return []
 	var identity = file.get_32() if version>=2 else 0
-	if identity<0 or identity>=(1944 if version==4 else 648 if version==3 else 216): return []
+	if identity<0 or identity>=(5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
 	var offset = file.get_position()
 	var size = file.get_32()
 	if size != file.get_length()-offset-4: return []
@@ -2843,3 +2849,28 @@ func advance(dt):
 
 func _physics_process(dt):
 	advance(dt)
+
+func check_heights():
+	var base_top := 0.
+	for index in 3:
+		apply_look(index*1944)
+		var f = fighters[0]
+		var top = f.torso.get_child(0).mesh.get_aabb().end.y
+		if index==0: base_top=top
+		assert(absf(top-base_top-[0.,-.065,.065][index])<.001)
+		for row in [5,6,67,68,133,134]:
+			var side = row%2
+			for offset in [-.36,0.,.36]:
+				var at = 100.+((row+.5)*f.RUNG-.50+offset)/sqrt(1.+f.SLOPE*f.SLOPE)
+				f.position = point(at)
+				f.position.x = rung_frames[row*6+2].origin.x
+				f.pose(at,0.)
+				var palm = rung_frames[row*6+2]*Vector3(0,1.15,0)
+				var sole = rung_frames[(row-1)*6+2]*Vector3(0,.5,0)
+				palm.x += (side*2-1)*.325
+				sole.x -= (side*2-1)*.12
+				assert(f.limbs[side][3].to_global(Vector3(0,-.35,0)).distance_to(palm)<.001)
+				assert(f.limbs[1-side][4].to_global(Vector3(0,-.07,0)).distance_to(sole)<.001)
+	apply_look(0)
+	render_race()
+	print("PASS: three heights and 108 palm/sole targets")
