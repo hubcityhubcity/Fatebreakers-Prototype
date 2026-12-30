@@ -86,7 +86,7 @@ func profile_code():
 
 # Keep race checkpoint identity independent of cosmetic edits.
 func transfer_code():
-	var body = "FB4-%03d-%s" % [appearance,profile_code()]
+	var body = "%s-%03d-%s" % ["FB4" if appearance<216 else "FB5",appearance,profile_code()]
 	return body + "-%04d" % (body.hash() % 10000)
 
 func empty_profile():
@@ -96,12 +96,12 @@ func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
 	var incoming = appearance
-	if code.begins_with("FB4-"):
+	if code.begins_with("FB4-") or code.begins_with("FB5-"):
 		if code.length()<14 or code.length()>144: return false
 		var body = code.left(-5)
 		if code!=body+"-%04d" % (body.hash() % 10000): return false
 		incoming = int(body.substr(4,3))
-		if incoming<0 or incoming>=216 or not body.begins_with("FB4-%03d-" % incoming): return false
+		if incoming<0 or incoming>=648 or not body.begins_with("%s-%03d-" % ["FB4" if incoming<216 else "FB5",incoming]): return false
 		code = body.substr(8)
 	var parts = code.split("-")
 	var records = {}
@@ -215,7 +215,7 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste a profile code (FB1–FB4)"
+	entry.placeholder_text = "Paste a profile code (FB1–FB5)"
 	entry.max_length = 144
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
@@ -260,7 +260,7 @@ func load_snapshot(path):
 	var flag = cfg.get_value("trial","awakened",false)
 	if typeof(flag)!=TYPE_BOOL: return false
 	var look = cfg.get_value("trial","appearance",appearance)
-	if typeof(look)==TYPE_INT and look>=0 and look<216: appearance = look
+	if typeof(look)==TYPE_INT and look>=0 and look<648: appearance = look
 	# Restore missing records from the atomic profile snapshot.
 	var records = unpack_records(cfg.get_value("trial","records",""))
 	splits.best.merge(records,false)
@@ -557,7 +557,7 @@ func setup_wardrobe():
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = 0
 	panel.offset_right = 530
-	panel.offset_top = -295
+	panel.offset_top = -316
 	panel.offset_bottom = 295
 	panel.add_theme_constant_override("separation",14)
 	var heading := Label.new()
@@ -565,9 +565,9 @@ func setup_wardrobe():
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size",24)
 	panel.add_child(heading)
-	for i in 4:
+	for i in 5:
 		var button := Button.new()
-		button.custom_minimum_size.y = 80
+		button.custom_minimum_size.y = 74
 		button.add_theme_font_size_override("font_size",24)
 		button.pressed.connect(cycle_look.bind(i))
 		look_buttons.append(button)
@@ -595,12 +595,25 @@ func edit_look():
 	portrait_cam.make_current()
 	cycle_look(-1)
 
+var demo_distance := 0.
+var show_stride := false
+
+func preview_stride(dt: float):
+	demo_distance = fposmod(demo_distance+dt*5.,TAU/1.85)
+	model.position = Vector3(0,499.07,0)
+	model.pose(12.+demo_distance,0.)
+	model.rotation.y = [0.,1.25,PI,-1.25][angle_index]
+
 func cycle_look(index: int):
 	if not wardrobe.visible: return
 	if index==3:
 		angle_index = (angle_index+1)%4
 	else:
-		if index>=0:
+		show_stride = index==4
+		portrait_cam.position = Vector3(-1.18,500.12,-4.55) if show_stride else Vector3(-.62,500.64,-2.15)
+		if show_stride:
+			draft = (draft+216)%648
+		elif index>=0:
 			var unit: int = [1,6,36][index]
 			draft += unit*(-5 if (draft/unit)%6==5 else 1)
 		if is_instance_valid(model): model.free()
@@ -611,7 +624,9 @@ func cycle_look(index: int):
 	model.rotation.y = [0.,.8,PI,-.8][angle_index]
 	look_buttons[0].text = "Face    %d / 6     ›" % (draft%6+1)
 	look_buttons[1].text = "Hair    %s     ›" % HAIR[(draft/6)%6]
-	look_buttons[2].text = "Skin tone    %d / 6     ›" % (draft/36+1)
+	look_buttons[2].text = "Skin tone    %d / 6     ›" % ((draft/36)%6+1)
+	look_buttons[4].text = "Run style    %s     ›" % ["Balanced","Drive","Glide"][draft/216]
+	if show_stride: preview_stride(0.)
 	look_buttons[3].text = "Rotate    •    " + ["Front","Left","Back","Right"][angle_index]
 
 func close_look(commit: bool):
@@ -1780,7 +1795,7 @@ func save_clip(slot, samples = frames):
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(2)
+	file.store_32(3 if appearance>=216 else 2)
 	file.store_32(appearance)
 	file.store_var(samples, false)
 	file.flush()
@@ -1794,9 +1809,9 @@ func load_clip(slot):
 	var file = FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
 	var version = file.get_32()
-	if version not in [1,2]: return []
-	var identity = file.get_32() if version==2 else 0
-	if identity<0 or identity>=216: return []
+	if version not in [1,2,3]: return []
+	var identity = file.get_32() if version>=2 else 0
+	if identity<0 or identity>=(648 if version==3 else 216): return []
 	var offset = file.get_position()
 	var size = file.get_32()
 	if size != file.get_length()-offset-4: return []
@@ -2043,6 +2058,7 @@ func measure_frame(now):
 	diagnostics.text = "%s    /    %d × %d    /    %.1f FPS average\n%.1f ms longest frame    /    %d over 50 ms" % ["COMPLETE" if report_ready else "TESTING",size.x,size.y,sample_count/elapsed,worst_ms,stalls]
 
 func _process(_dt):
+	if wardrobe.visible and show_stride: preview_stride(_dt)
 	if measuring and not report_ready: measure_frame(Time.get_ticks_usec())
 
 func toggle_replay(memory = false, demo = false, drive = false):
