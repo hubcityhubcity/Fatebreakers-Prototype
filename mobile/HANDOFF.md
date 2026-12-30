@@ -361,3 +361,14 @@ SHA256 b7e8fef265c4bf73ff09c67c32af4bb8a881000a622f1e3d4b87a4f620dfd69b
 Transfer now exports FB4 after racing. It wraps progress with the saved look. FB1–FB3 restore progress while keeping the destination look. A 0.42 code cannot supply its local appearance, so reselect it once. Replays remain local. Appearance shares the atomic training snapshot and backup. Race checkpoint identity stays independent of cosmetics.
 
 89 headless regression checks passed including full records, typo rejection, failed write rollback, overwrite protection, restart, replay, three touch widths and launch distances 12/13.44/14.88/16.32 m. Three supplemental checks covered FB1, bad appearance with valid check digits and all 216 looks transferred with unchanged progression and final reload. No race-loop, geometry, camera, provisional charge or Graphics Test changes. Godot 4.8 stable matching templates, JDK 21 and Android SDK 36. Verified v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets. No physical timing for this build. Next candidate is a bounded cosmetic posture preview for body and motion variation. Compare two Galaxy Graphics Tests with the recorded baseline on the next visual build.
+
+## Android 0.44 | 2026-12-30
+
+[Fatebreakers-0.44-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-2270b8a77c68819189ab3173facb6803_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-2270b8a77c68819189ab3173facb6803_ff42dff4b4d081919d9fd54f2d291234
+SHA256 66ac9014ecafa1b0c22c29b5a561a892375ef2e069eb4bcd1361e65a1fb6b160
+27793101 bytes. Separate trial44 with temporary debug key. Keep earlier install and restore before racing. Source through 88433f36ad5b1a6d9f9b6dba195a926e18dd4503.
+
+Choose Trial → Appearance → Run style previews Balanced, Drive and Glide in motion. Rotate for side views. Upper body lean, twist and arm swing only, fading out from 91 to 98 m. No simulation, timing, race camera or Graphics Test changes. FB4 remains for Balanced and FB5 carries new styles. Clips preserve recorded style and stay local. Prototype rig.
+
+90 headless checks across the final touch suite and race/recovery suites, including three touch widths, live/seek parity, recorded style restoration and legacy clips. Supplemental FB4/FB5 boundary and pose parity checks passed. Eight warm 600-pose batches gave median microseconds per headless pose of 17.77 for v0.43 vs 20.93 Balanced, 18.95 Drive and 21.76 Glide. No device or GPU conclusions. Godot 4.8 stable, JDK21, SDK36. APK signatures v2/v3, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Pending two consecutive Galaxy Graphics Tests and side-view review. Next candidate is cosmetic physique variation with contact and silhouette checks.
