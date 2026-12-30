@@ -486,6 +486,135 @@ var menu_title = Label.new()
 func selected_trial():
 	return RECORD_KEYS.find(str(wind_start()))
 
+# Cosmetic digits are independent of player lane, save ranks and movement.
+const LOOK_PATH = "user://appearance.bin"
+const HAIR = ["Short coils","Rounded afro","Low fade","Locs","Braided rows","High puffs"]
+var appearance := 0
+var wearing := 0
+var draft := 0
+var clip_looks := {}
+var customize := Button.new()
+var wardrobe := CanvasLayer.new()
+var portrait_cam := Camera3D.new()
+var look_buttons := []
+var model: Node3D
+var angle_index := 0
+var save_look := Button.new()
+var cancel_look := Button.new()
+
+func read_look() -> int:
+	var f := FileAccess.open(LOOK_PATH,FileAccess.READ)
+	if not f or f.get_length()!=2: return 0
+	var value := f.get_8()
+	return value if value<216 and f.get_8()==255-value else 0
+
+func apply_look(value: int):
+	if wearing==value: return
+	var player = FighterRig.new()
+	player.build(COLORS[0],0,value)
+	player.build_mantle()
+	for ribbon in ribbons: ribbon.reparent(player.scarf,false)
+	fighters[0].free()
+	fighters[0] = player
+	add_child(player)
+	wearing = value
+
+func setup_wardrobe():
+	customize.text = "APPEARANCE"
+	customize.add_theme_font_size_override("font_size",25)
+	customize.pressed.connect(edit_look)
+	add_child(wardrobe)
+	wardrobe.layer = 5
+	wardrobe.hide()
+	add_child(portrait_cam)
+	portrait_cam.fov = 34.
+	portrait_cam.far = 6.
+	portrait_cam.position = Vector3(-.62,500.64,-2.15)
+	portrait_cam.rotation.y = PI
+	var panel := VBoxContainer.new()
+	wardrobe.add_child(panel)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = 0
+	panel.offset_right = 530
+	panel.offset_top = -295
+	panel.offset_bottom = 295
+	panel.add_theme_constant_override("separation",14)
+	var heading := Label.new()
+	heading.text = "YOUR RACER\nCosmetic only   •   Stats unchanged"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size",24)
+	panel.add_child(heading)
+	for i in 4:
+		var button := Button.new()
+		button.custom_minimum_size.y = 80
+		button.add_theme_font_size_override("font_size",24)
+		button.pressed.connect(cycle_look.bind(i))
+		look_buttons.append(button)
+		panel.add_child(button)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",16)
+	panel.add_child(row)
+	for b in [cancel_look,save_look]:
+		row.add_child(b)
+		b.custom_minimum_size.y = 86
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size",24)
+	cancel_look.text = "CANCEL"
+	cancel_look.pressed.connect(close_look.bind(false))
+	save_look.pressed.connect(close_look.bind(true))
+
+func edit_look():
+	if running or cursor>=0 or not selector.visible or wardrobe.visible: return
+	draft = appearance
+	angle_index = 0
+	save_look.text = "SAVE"
+	selector.get_parent().hide()
+	wardrobe.show()
+	get_tree().quit_on_go_back = false
+	portrait_cam.make_current()
+	cycle_look(-1)
+
+func cycle_look(index: int):
+	if not wardrobe.visible: return
+	if index==3:
+		angle_index = (angle_index+1)%4
+	else:
+		if index>=0:
+			var unit: int = [1,6,36][index]
+			draft += unit*(-5 if (draft/unit)%6==5 else 1)
+		if is_instance_valid(model): model.free()
+		model = FighterRig.new()
+		model.build(COLORS[0],0,draft)
+		add_child(model)
+		model.position = Vector3(0,500,0)
+	model.rotation.y = [0.,.8,PI,-.8][angle_index]
+	look_buttons[0].text = "Face    %d / 6     ›" % (draft%6+1)
+	look_buttons[1].text = "Hair    %s     ›" % HAIR[(draft/6)%6]
+	look_buttons[2].text = "Skin tone    %d / 6     ›" % (draft/36+1)
+	look_buttons[3].text = "Rotate    •    " + ["Front","Left","Back","Right"][angle_index]
+
+func close_look(commit: bool):
+	if not wardrobe.visible: return
+	if commit:
+		var path := ProjectSettings.globalize_path(LOOK_PATH)
+		var f := FileAccess.open(path+".tmp",FileAccess.WRITE)
+		save_look.text = "SAVE FAILED"
+		if not f: return
+		f.store_8(draft)
+		f.store_8(255-draft)
+		f.flush()
+		var ok := f.get_error()==OK
+		f.close()
+		if not ok or DirAccess.rename_absolute(path+".tmp",path)!=OK: return
+		appearance = draft
+		apply_look(appearance)
+	model.free()
+	camera.make_current()
+	wardrobe.hide()
+	selector.get_parent().show()
+	get_tree().quit_on_go_back = true
+	render_race()
+
 func setup_selector(hud):
 	hud.add_child(selector)
 	selector.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -518,7 +647,7 @@ func setup_selector(hud):
 	var row = HBoxContainer.new()
 	panel.add_child(row)
 	row.add_theme_constant_override("separation",16)
-	for b in [dismiss,graphics_button]:
+	for b in [dismiss,customize,graphics_button]:
 		row.add_child(b)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	graphics_button.text = "GRAPHICS TEST"
@@ -1025,6 +1154,10 @@ func _ready():
 	setup_clips(hud)
 	setup_profile(hud)
 	setup_selector(hud)
+	setup_wardrobe()
+	if not test:
+		appearance = read_look()
+		apply_look(appearance)
 	setup_pause(hud)
 	render_race()
 	if not test: recover_pause()
@@ -1608,10 +1741,12 @@ func clip_path(slot):
 	return "user://" + ("test-" if test else "") + slot + ".clip"
 
 func save_clip(slot, samples = frames):
+	clip_looks[slot] = appearance
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(1)
+	file.store_32(2)
+	file.store_32(appearance)
 	file.store_var(samples, false)
 	file.flush()
 	var ok = file.get_error() == OK
@@ -1622,10 +1757,15 @@ func load_clip(slot):
 	var path = clip_path(slot)
 	if not FileAccess.file_exists(path): return []
 	var file = FileAccess.open(path,FileAccess.READ)
-	if not file or file.get_length() > 1048576 or file.get_32() != 1: return []
+	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
+	var version = file.get_32()
+	if version not in [1,2]: return []
+	var identity = file.get_32() if version==2 else 0
+	if identity<0 or identity>=216: return []
+	var offset = file.get_position()
 	var size = file.get_32()
-	if size != file.get_length()-8: return []
-	file.seek(4)
+	if size != file.get_length()-offset-4: return []
+	file.seek(offset)
 	var data = file.get_var(false)
 	if typeof(data) != TYPE_ARRAY or data.is_empty() or data.size() > 3000: return []
 	var seen = false
@@ -1654,8 +1794,10 @@ func load_clip(slot):
 		if onset<0 or onset>LEAD_TICKS or data[onset][5].x>.001: return []
 		for i in onset:
 			if data[i][5]!=Vector2.ZERO: return []
+		clip_looks[slot] = identity
 		return data
 	if not data.back()[0].all(func(d): return d==400): return []
+	clip_looks[slot] = identity
 	return data
 
 func show_clips():
@@ -1880,6 +2022,7 @@ func toggle_replay(memory = false, demo = false, drive = false):
 			for tick in int(2.5*ticks):
 				playing.append([[300.,314.,310.,305.,297.,293.],2.5-float(tick)/ticks,"PREVIEW",0])
 		if playing.is_empty(): return
+		if not previewing: apply_look(clip_looks.get("drive" if drive else "awakening" if memory else "finish",0))
 		course.hide()
 		mastery.hide()
 		edit_stats.hide()
@@ -1920,6 +2063,7 @@ func toggle_replay(memory = false, demo = false, drive = false):
 		transport.hide()
 		playhead.hide()
 		previewing = false
+		apply_look(appearance)
 		playing = []
 		training.show()
 		action.show()
@@ -2274,6 +2418,9 @@ func resume_trial():
 func _notification(what):
 	if what not in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_GO_BACK_REQUEST]: return
 	if not is_node_ready(): return
+	if wardrobe.visible:
+		if what==NOTIFICATION_WM_GO_BACK_REQUEST: close_look(false)
+		return
 	if running:
 		pause_trial()
 	elif measuring:
@@ -2593,6 +2740,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 
 # Store Overdrive and closing stretch separately. Playback never touches simulation or saves.
 func advance(dt):
+	if wardrobe.visible: return
 	if measuring or pause_screen.visible: return
 	if cursor >= 0:
 		if frozen: return
