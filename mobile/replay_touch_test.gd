@@ -25,6 +25,26 @@ func check():
 		var original = game.profile_code()
 		var clips = game.frames.duplicate(true)
 		await tap(game.course.get_global_rect().get_center())
+		await tap(game.customize.get_global_rect().get_center())
+		await process_frame
+		assert(game.wardrobe.visible and game.portrait_cam.current)
+		var previous = game.appearance
+		for b in game.look_buttons:
+			assert(b.get_global_rect().end.x<=width)
+			await tap(b.get_global_rect().get_center())
+		assert(game.draft==previous+43 and game.angle_index==1)
+		assert(game.model.lane_phase==0. and game.profile_code()==original)
+		game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		assert(not game.wardrobe.visible and game.appearance==previous and game.camera.current)
+		await process_frame
+		await tap(game.customize.get_global_rect().get_center())
+		await process_frame
+		for index in [0,1,2]: await tap(game.look_buttons[index].get_global_rect().get_center())
+		await tap(game.save_look.get_global_rect().get_center())
+		assert(game.appearance==previous+43 and game.read_look()==game.appearance)
+		assert(game.ribbons.all(func(r): return r.get_parent()==game.fighters[0].scarf))
+		assert(game.fighters[0].lane_phase==0. and game.profile_code()==original)
+		print("PASS: appearance preview, Back, save and stat isolation at ",width)
 		await tap(game.graphics_button.get_global_rect().get_center())
 		assert(game.measuring and game.diagnostics.visible)
 		game.set_process(false)
@@ -197,6 +217,29 @@ func check():
 		await tap(game.replay.get_global_rect().get_center())
 		assert(game.cursor<0 and game.drive_button.visible and game.profile_code()==before_drive)
 		print("PASS: Overdrive touch, seek and exit at ",width)
+	var saved = game.appearance
+	game.free()
+	var fresh = load("res://race.tscn").instantiate()
+	root.add_child(fresh)
+	fresh.set_physics_process(false)
+	assert(fresh.wearing==saved and fresh.appearance==saved)
+	fresh.open_selector()
+	fresh.edit_look()
+	fresh.cycle_look(1)
+	fresh.close_look(true)
+	fresh.selector.hide()
+	var changed = fresh.appearance
+	assert(changed!=saved)
+	fresh.toggle_replay(false,false,true)
+	assert(fresh.wearing==saved and fresh.cursor==0)
+	fresh.toggle_replay()
+	assert(fresh.wearing==changed)
+	var old = FileAccess.open(fresh.clip_path("drive"),FileAccess.WRITE)
+	old.store_32(1)
+	old.store_var(fresh.drive_clip,false)
+	old.close()
+	assert(fresh.load_clip("drive")==fresh.drive_clip and fresh.clip_looks.drive==0)
+	print("PASS: scene reload, recorded look, current look restoration and legacy clip")
 	quit()
 
 func pose(game):
