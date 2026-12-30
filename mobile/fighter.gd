@@ -370,3 +370,25 @@ func pose_mantle(d,remaining,unlocked,powered):
 		var tint = violet.lerp(Color("f4dfff"),row*.24)
 		if row==0 or powered: tint = gold.lerp(Color("fff6cb"),row*.22)
 		plumes.set_instance_color(i,tint)
+
+# Layer the set position over a freshly sampled running pose. The foot
+# targets stay fixed through breathing and weight shifts before the gun.
+func set_position_pose(seconds: float, release: float, power: int):
+	var weight := smoothstep(0.,1.,seconds)*(1.-smoothstep(0.,.38,release))
+	if weight<=0.: return
+	var tension := .48+.14*power+.07*sin(seconds*4.+lane_phase)+.13*smoothstep(9.,10.,seconds)
+	var hips := .82-.24*tension
+	position.y = lerpf(position.y,hips,weight)
+	torso.rotation.x = lerpf(torso.rotation.x,-.48-.44*tension,weight)
+	torso.rotation.y = lerpf(torso.rotation.y,.17,weight)
+	scarf.position = torso.transform*Vector3(0,.61,.21)
+	scarf.rotation.x = lerpf(scarf.rotation.x,.34+.08*sin(seconds*5.),weight)
+	for i in 2:
+		var side := i*2-1
+		var joints: Array = limbs[i]
+		var leg := solve_joint(side*.26,hips-.07,.43,.43,-1.)
+		joints[0].rotation.x = lerpf(joints[0].rotation.x,leg.x,weight)
+		joints[1].rotation.x = lerpf(joints[1].rotation.x,leg.y,weight)
+		joints[4].rotation.x = lerpf(joints[4].rotation.x,-leg.x-leg.y,weight)
+		joints[2].rotation.x = lerpf(joints[2].rotation.x,.16-side*(.65+.18*tension),weight)
+		joints[3].rotation.x = lerpf(joints[3].rotation.x,1.32+.32*tension,weight)
