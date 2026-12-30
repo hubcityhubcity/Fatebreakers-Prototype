@@ -383,3 +383,14 @@ SHA256 fb08eca8c7bb588e877197eecfc5bcc715f20b0e43c43b4a646e54e29f1c0189
 Choose Trial → Appearance → Build cycles Classic, Lean and Broad in the moving preview. Prototype torso, clothing and limb widths only. Same height, stats, rig, timing and camera. New builds use FB6 and clip version 4. Classic retains FB4/FB5. Replays stay local.
 
 91 headless regression checks (33 final touch/rig checks plus 58 race and recovery checks). Verified head vertices, chest widths and joint transforms at 11 distances, recorded physique restoration, three layouts and launch/recovery. Supplemental full-record FB4–6 boundary and invalid build tests passed. Twelve warm construction samples per variant gave medians of 13.61 ms in 0.44 and 12.80/12.41/12.39 ms for Classic/Lean/Broad. Setup only, no phone FPS inference. Godot 4.8 stable, JDK21, SDK36. APK signatures v2/v3, alignment, ZIP, ARM64, landscape, launcher and compiled assets verified. Pending Galaxy silhouette review and two consecutive Graphics Tests against prior evidence. Next candidate is cosmetic height with preserved terrain contacts.
+
+## Android 0.46 | 2026-12-30
+
+[Fatebreakers-0.46-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-a981f2f0cac88191b994ef7a431135f4_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-a981f2f0cac88191b994ef7a431135f4_ff42dff4b4d081919d9fd54f2d291234
+SHA256 ca9c52bf1302354d96c189b4dd69ead3a979df424b8f18193b2ed35e32468668
+27797197 bytes. Separate trial46 and temporary debug key. Retain old app and restore before racing. Source through ef0ce53cecac7e66becf65e7fe156f5e6258e953.
+
+Choose Trial → Appearance → Height. Standard, Short and Tall vary torso length by up to 0.065 units and move head, shoulders, clasp, scarf and mantle with it. Lower body stays fixed. Climbing solver uses adjusted shoulders. FB7 and clip v5 preserve nonstandard heights. Standard retains previous formats. Prototype art, unchanged stats, camera direction, provisional timing and Graphics Test.
+
+92 checks passed on clean headless rerun including 108 palm and sole targets across all heights, touch at three widths, recorded height restoration, launch and recovery. Supplemental full-record FB4–7 boundaries passed including invalid height rejection. Twelve warm construction samples per variant gave median 2.803 ms in 0.45 vs 2.879/2.717/2.944 ms for Standard/Short/Tall. Setup only. Godot 4.8 stable, JDK21, SDK36. APK v2/v3 signatures, archive, alignment, landscape launcher, compiled assets and ARM64 verified. ADB daemon unavailable after export. No device run. Pending Galaxy height and camera review and two Graphics Tests. Next candidate is visible exertion and recovery with deterministic replay.
