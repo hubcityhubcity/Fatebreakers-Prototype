@@ -1347,6 +1347,10 @@ func _ready():
 var drive_button := Button.new()
 var drive_clip := []
 var drive_pending := []
+# Keep 1.5 s at 60 Hz plus the tick that will be replaced by activation.
+const LEAD_TICKS = 90
+const DRIVE_LIMIT = 600 + LEAD_TICKS
+var lead := []
 var memory_button = Button.new()
 var memory_frames = []
 var playing = []
@@ -1378,8 +1382,12 @@ func load_clip(slot):
 	if typeof(data) != TYPE_ARRAY or data.is_empty() or data.size() > 3000: return []
 	var seen = false
 	for frame in data:
-		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4,5,6]: return []
-		if frame.size()==6:
+		if typeof(frame) != TYPE_ARRAY or frame.size() not in [3,4,5,6,7]: return []
+		if frame.size()==7:
+			if slot!="drive" or typeof(frame[6])!=TYPE_VECTOR2I: return []
+			var launch = frame[6]
+			if launch.x<0 or launch.x>=120 or launch.y<0 or launch.y>3: return []
+		if frame.size()>=6:
 			var clock = frame[5]
 			if typeof(clock)!=TYPE_VECTOR2 or not clock.is_finite(): return []
 			if clock.x<0 or clock.y<0 or clock.x+clock.y>7.001: return []
@@ -1393,8 +1401,11 @@ func load_clip(slot):
 		if frame[1]>0: seen = true
 	if slot=="awakening" and not seen: return []
 	if slot=="drive":
-		if data.size()>600 or not data.all(func(f): return f.size()==6): return []
-		if data.front()[5].y<=0 or data.front()[5].x>.001: return []
+		if data.size()>DRIVE_LIMIT or not data.all(func(f): return f.size()>=6): return []
+		var onset = data.find_custom(func(f): return f[5].y>0.)
+		if onset<0 or onset>LEAD_TICKS or data[onset][5].x>.001: return []
+		for i in onset:
+			if data[i][5]!=Vector2.ZERO: return []
 		return data
 	if not data.back()[0].all(func(d): return d==400): return []
 	return data
@@ -1540,7 +1551,8 @@ func display_clip(index):
 	var frame = playing[index]
 	title.text = "REPLAY    /    " + frame[2]
 	var look = frame[4] if frame.size()>=5 else int(awakened and (moment<0 or index>=moment))
-	render_race(frame[0],frame[1],look,frame[5] if frame.size()==6 else Vector2.ZERO)
+	render_race(frame[0],frame[1],look,frame[5] if frame.size()>=6 else Vector2.ZERO,
+		frame[6] if frame.size()==7 else Vector2i(-1,0))
 	cursor = index+1
 	playhead.value = cursor
 	hold_tick = slow
@@ -1641,6 +1653,8 @@ func toggle_replay(memory = false, demo = false, drive = false):
 		slow = false
 		hold_tick = false
 		moment = playing.find_custom(func(sample): return sample[1]>0)
+		moment_button.text = "BOOST" if drive else "AWAKEN"
+		if drive: moment = playing.find_custom(func(f): return f[5].y>0.)
 		moment_button.visible = moment>=0
 		pause_button.text = "PAUSE"
 		speed_button.text = "1×"
@@ -1720,10 +1734,14 @@ func setup_launch_fx():
 	add_child(launch_fx)
 	launch_fx.hide()
 
-func frame_start():
+func frame_start(launch := Vector2i(-1,0)):
 	var elapsed := clampf(START_SECONDS-float(start_ticks)/Engine.physics_ticks_per_second,0.,10.)
 	var release := float(elapsed_ticks)/Engine.physics_ticks_per_second
 	var power := launch_level()
+	if launch.x>=0:
+		elapsed = START_SECONDS
+		release = float(launch.x)/Engine.physics_ticks_per_second
+		power = launch.y
 	var player = fighters[0]
 	for i in 6:
 		fighters[i].set_position_pose(elapsed,release,power if i==0 else 0)
@@ -2061,7 +2079,10 @@ func press():
 			splits.activation = dist[0]
 			used = true
 			boost = 5.0 + ranks[4]*.2
-			drive_pending.append([dist.duplicate(),reveal,"CRIMSON OVERDRIVE",wind_start(),mantle_state(),drive_clock()])
+			if not lead.is_empty(): lead.pop_back()
+			drive_pending = lead
+			lead = []
+			drive_pending.append(drive_sample("CRIMSON OVERDRIVE"))
 			charge.max_value = boost
 			action.disabled = true
 		return
@@ -2082,6 +2103,7 @@ func press():
 	memory_button.hide()
 	drive_button.hide()
 	drive_pending = []
+	lead = []
 	frames.clear()
 	dist.fill(0.)
 	results.clear()
@@ -2174,13 +2196,20 @@ func drive_clock() -> Vector2:
 	if boost<=.00001 or dist[0]>=400.: return Vector2.ZERO
 	return Vector2(maxf(0.,5.+ranks[4]*.2-boost),boost)
 
+func drive_sample(label):
+	var sample = [dist.duplicate(),reveal,label,wind_start(),mantle_state(),drive_clock()]
+	if elapsed_ticks<120 and dist[0]<20.:
+		sample.append(Vector2i(elapsed_ticks,launch_level()))
+	return sample
+
 func capture_frame():
-	# Include the last powered tick, or stop at the player finish.
-	var recording: bool = not drive_pending.is_empty() and drive_pending.size()<600 and drive_pending.back()[5].y>0.
-	if dist[0]<275 and not recording: return
-	var sample = [dist.duplicate(),reveal,title.text,wind_start(),mantle_state(),drive_clock()]
-	if recording: drive_pending.append(sample)
-	if dist[0]>=275: frames.append(sample)
+	if not used and dist[0]<400.:
+		if lead.size()>LEAD_TICKS: lead.pop_front()
+		lead.append(drive_sample(title.text))
+	elif not drive_pending.is_empty() and drive_pending.size()<DRIVE_LIMIT and drive_pending.back()[5].y>0.:
+		drive_pending.append(drive_sample(title.text))
+	if dist[0]>=275:
+		frames.append([dist.duplicate(),reveal,title.text,wind_start(),mantle_state(),drive_clock()])
 
 func show_drive(d: float, clock: Vector2, remaining: float):
 	drive_fx.visible = remaining<=0. and clock.y>0. and d<400.
@@ -2270,7 +2299,7 @@ func track_field(positions):
 	camera.look_at(focus)
 	camera.fov = lerpf(75.,54.,weight)
 
-func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO):
+func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO, launch := Vector2i(-1,0)):
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
@@ -2283,6 +2312,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 	launch_fx.hide()
 	if running and cursor<0 and remaining<=0 and positions[0]<20. and elapsed_ticks<2*Engine.physics_ticks_per_second:
 		frame_start()
+	elif launch.x>=0: frame_start(launch)
 	show_drive(positions[0],drive_clock() if running and cursor<0 else recorded,remaining)
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
