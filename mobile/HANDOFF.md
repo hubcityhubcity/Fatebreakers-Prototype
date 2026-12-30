@@ -296,3 +296,14 @@ SHA256 21f188ac4c4b3323dacd2f99d31fde95ddd9272dc0b998cf93400939e7360e2a
 Swim deck now uses opaque turquoise facets with darker aqueduct bands and distance-driven moving glints. Two surfaces totaling 3168 triangles replace 360 box marks (4320 triangles), one extra surface submission. Contact plane, stroke, camera, race logic, profile, provisional charge timing and Graphics Test route unchanged.
 
 80 headless checks passed, including bank bounds, waterline, glint reverse seek, hand contacts, all three touch layouts and checkpoint recovery. Median headless six-swimmer view update over five warm 400-sample batches was 260.03 us on 0.36 and 248.63 us on 0.37. Ranges overlap. No GPU inference. Display unavailable, no rendered or phone QA. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and assets verified. Compare two S21 FE Graphics Tests and inspect the 200–300 m swim for shimmer, lane readability and wake contrast. Next candidate is cliff depth and handhold readability while preserving 216 contact checks.
+
+## Android 0.38 | 2026-12-30
+
+[Fatebreakers-0.38-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-c56518d914b88191950e118b68fb0e78_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-c56518d914b88191950e118b68fb0e78_ff42dff4b4d081919d9fd54f2d291234
+SHA256 326599f5fb6da0aaae5fbb4d5b243c72fb1c4946c0c094c8751afd14f418657f
+27772621 bytes. Separate trial38 with a fresh debug key. Keep previous app and transfer profile before racing. Clips stay local.
+
+Climb now has a faceted basalt surface and tapered grips with amber contact faces, lighter lips and darker sides. 828 grips at 10 triangles each plus 1344 rock triangles total 9624 vs 9936 for the previous boxes. One extra static surface. No change to movement, profile, camera, provisional timing or Graphics Test route.
+
+81 headless checks passed including grip coverage, 216 hand and foot contacts, bank and camera clearance, replay, checkpoint and touch. Two comparisons of six-climber view updates (five warm 400-sample batches per build, order reversed on repeat) gave medians in us for 0.37 vs 0.38 of 234.77 vs 272.24 and 158.14 vs 156.41. Inconclusive, no GPU or phone measurement. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and assets verified. Pending rendered QA. Inspect 100–200 m contacts and lane visibility, compare two consecutive Galaxy Graphics Tests. Next candidate is aerial course depth and speed cues with flight and input visibility checks.
