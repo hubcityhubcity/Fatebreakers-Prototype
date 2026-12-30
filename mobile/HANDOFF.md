@@ -263,3 +263,14 @@ SHA256 aaf3b002625c3944a21158ca868bfa8cf90280f7920ab235bf6b0685817c807c
 William's 0.32 Galaxy S21 FE screenshot is recorded in the table under 0.28. He found the camera angles vastly improved, loved the ten-second start, achieved level three and felt the faster launch. Timing was a little too easy. Provisional green windows now span 600, 400 and about 267 ms with the same centers, ten seconds total and one attempt per sweep. All three remain available independently. Camera, v0.33 Overdrive, profiles and Graphics Test unchanged.
 
 Passed 33 race regressions, 21 simulated touch checks including recovery after a narrow second miss, five cross-process phases including second-lock restoration, eight launch checks and three full sweeps covering all 540 ticks. Two-second distances remain 12, 13.44, 14.88 and 16.32 m. Median time per tick over five warm headless perfect starts was 77.39 us in 0.33 and 81.39 us in 0.34 with overlapping ranges. No phone performance conclusion. Godot 4.8 stable, SDK 36, signatures v2/v3, 16 KB alignment check, archive, ARM64, launcher, landscape and compiled assets verified. Pending live timing feedback and two consecutive Graphics Test runs on phone. Next candidate is a replay highlight for earlier activations without replacing saved awakening or finish clips.
+
+## Android 0.35 | 2026-12-29
+
+[Fatebreakers-0.35-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-c878121005488191808e319bf56925ed_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-c878121005488191808e319bf56925ed_ff42dff4b4d081919d9fd54f2d291234
+SHA256 e399423a62e8ac25e5f6df1b2d35fcd8e2345898741e047be300bb4639764d56
+27756237 bytes. Separate trial35 with fresh debug key. Keep prior installation and transfer profile before racing. Clips stay local to each app.
+
+Last completed race with Overdrive saves a separate in-game replay from activation through expiry or player finish, capped at 600 samples. No pre-roll or video export. Finish and awakening retain independent slots. No change to provisional 0.34 timing, camera direction, profile or Graphics Test. Test early activation, finish, tap OVERDRIVE at bottom left, seek and exit. Compare two Galaxy Graphics Tests and live start difficulty. No new physical measurements yet.
+
+Clean run passed 74 checks including all three touch widths, exact pending clip restoration at 140 m, reload of 301 samples and retention across an unboosted finish. Median headless time over five warm 301-tick early boosts was 147.96 us/tick in 0.34 and 144.35 in 0.35. Ranges overlap, no GPU inference. Godot 4.8 stable, JDK 17, SDK 36, APK signatures v2/v3, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Next candidate is a short lead-in for highlight context with deterministic launch camera and streaks on immediate boosts.
