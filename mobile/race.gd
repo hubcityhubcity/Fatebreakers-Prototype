@@ -603,6 +603,9 @@ var rung_frames = []
 var ledge_bounds = []
 var district_triangles = []
 func stage_marks(track, stage, length):
+	if stage==2:
+		build_water(track)
+		return
 	var marks = MultiMesh.new()
 	marks.transform_format = MultiMesh.TRANSFORM_3D
 	marks.mesh = BoxMesh.new()
@@ -617,10 +620,6 @@ func stage_marks(track, stage, length):
 					transforms.append(Transform3D(Basis.from_scale(Vector3(.11,.02,2.2)),Vector3(x,.12,at)))
 				1:
 					transforms.append(Transform3D(Basis.from_scale(Vector3(1.13,.10,.31)),Vector3(x,FighterRig.TOP-.05,at)))
-				2:
-					for j in 3:
-						var offset = sin(i*2.7+lane+j)*.26
-						transforms.append(Transform3D(Basis.from_scale(Vector3(.46,.015,.075)),Vector3(x+(j-1)*.52,.12,at+offset)))
 				3:
 					for side in [-1,1]:
 						var arrow = Basis(Vector3.UP,-side*.8)*Basis.from_scale(Vector3(1.05,.03,.15))
@@ -722,6 +721,9 @@ class District:
 			var line := origin+Vector3(0,rise,-100.)*boundary
 			for tile in range(1,32,2):
 				pillar(line+Vector3(tile*.5-7.75,.08,0),Vector3(.5,.035,.35),Color("fff8e0"))
+		return bake()
+
+	func bake():
 		var data := []
 		data.resize(Mesh.ARRAY_MAX)
 		data[Mesh.ARRAY_VERTEX] = vertices
@@ -739,6 +741,53 @@ class District:
 		node.mesh = mesh
 		return node
 
+# Flat, opaque facets preserve the hand contact plane. Coordinates are
+# local to the swim deck, whose center is 0.11 m below the waterline.
+var shoals: MeshInstance3D
+var glints: MeshInstance3D
+
+func river_corner(col: int,row: int) -> Vector3:
+	var x := col-8.
+	var z := 50.-row*1.25
+	if col>0 and col<16: x += .31*sin(row*1.67+col*3.11)
+	if row>0 and row<80: z += .33*cos(col*2.76-row*1.21)
+	return Vector3(x,.106,z)
+
+func build_water(track):
+	var bed := District.new()
+	var light := District.new()
+	for row in 80:
+		for col in 16:
+			var a := river_corner(col,row)
+			var b := river_corner(col+1,row)
+			var c := river_corner(col+1,row+1)
+			var d := river_corner(col,row+1)
+			var phase := row*1.83+col*2.17
+			var band := sin(col*1.42+.72*sin(row*.32))
+			var tint := .46+.19*band+.13*sin(phase)+.09*cos(row*.57)
+			# The broken aqueduct casts bands along the far bank.
+			var shade := 1.-smoothstep(1.,9.,float(col))
+			var dye := Color("103958").lerp(Color("118a9c"),tint)
+			dye = dye.darkened(shade*(.14+.13*cos(row*PI*.5+col*.53)))
+			bed.face(a,b,c,d,dye)
+			bed.colors[bed.colors.size()-2] = dye.lerp(Color("50c5c2"),.11+.10*sin(phase))
+			if row<2 or row>77 or (col+row*3)%4!=0: continue
+			var mid := (a+b+c+d)*.25+Vector3.UP*.007
+			mid.x = clampf(mid.x,-7.30,7.30)
+			var span := Vector3(.29+.12*cos(phase),0,.09*sin(phase))
+			var ripple := Vector3(.08,0,.037+.019*cos(phase))
+			light.face(mid-span,mid+ripple,mid+span,mid-ripple,dye.lerp(Color("89ded2"),.48+.24*cos(phase)))
+	shoals = bed.bake()
+	glints = light.bake()
+	for layer in [shoals,glints]:
+		layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		track.add_child(layer)
+
+func water_light(meter: float):
+	# Sample distance directly so a pause or reversed seek never drifts.
+	glints.position = Vector3(.12*sin(meter*.73),0,.44*sin(meter*.49))
+	glints.rotation.y = .0024*sin(meter*.35)
+
 func point(d):
 	return Vector3(0,clampf(d-100,0,100)*FighterRig.SLOPE+maxf(0,d-300)*0.35,-d)
 
@@ -749,6 +798,7 @@ func _ready():
 		var a = point(s*100)
 		var b = point(s*100+100)
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
+		if s==2: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
 		track.rotation.x = atan2(b.y-a.y,100)
 		stage_marks(track,s,a.distance_to(b))
 		var district = District.new()
@@ -842,6 +892,22 @@ func _ready():
 						assert(ledge.intersects_segment(camera.position,racer.global_position)==null)
 		assert(ledge_bounds.size()==100 and district_triangles.size()==4)
 		assert(district_triangles.max()<6000)
+		var total := 0
+		for layer in [shoals,glints]:
+			var arrays = layer.mesh.surface_get_arrays(0)
+			total += arrays[Mesh.ARRAY_INDEX].size()/3
+			for v in arrays[Mesh.ARRAY_VERTEX]:
+				assert(v.is_finite() and absf(v.x)<=8. and absf(v.z)<=50.)
+				assert(v.y>.10 and v.y<.115)
+				if layer==glints: assert(absf(v.x)<7.75 and absf(v.z)<49.)
+		assert(total==3168 and total<360*12)
+		water_light(246.)
+		var reflection = glints.transform
+		water_light(254.)
+		assert(glints.transform!=reflection)
+		water_light(246.)
+		assert(glints.transform==reflection)
+		print("PASS: waterline, bank clearance, glint seek and triangle count ",total)
 		print("PASS: scenery lane clearance, camera rays and triangle budget ",district_triangles)
 		render_race(sample,0.)
 		print("PASS: six lanes inside camera frustum at all 401 course samples")
@@ -2309,6 +2375,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
 	if course_map.visible: course_map.show_field(positions,playback_wind if cursor>=0 else wind_start())
 	track_field(positions)
+	water_light(positions[0])
 	launch_fx.hide()
 	if running and cursor<0 and remaining<=0 and positions[0]<20. and elapsed_ticks<2*Engine.physics_ticks_per_second:
 		frame_start()
