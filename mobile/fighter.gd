@@ -160,12 +160,15 @@ func portrait(style: int, skin: Color, haircut: int):
 		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.022,.043),hair,1.,s*(.115+.036*(style%3)))
 	crown(haircut,w,hair)
 
+var run_style := 0
+
 func build(color, style := 0, appearance := -1):
 	tint = Color(color)
 	build_water(style)
 	var face := style if appearance<0 else appearance%6
 	var haircut := style if appearance<0 else (appearance/6)%6
-	var tone := style if appearance<0 else appearance/36
+	var tone := style if appearance<0 else (appearance/36)%6
+	run_style = maxi(appearance,0)/216
 	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][tone])
 	var canvas := Color("efe3c8")
 	fabric.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -339,6 +342,10 @@ func pose(d: float, reveal: float):
 	rotation.x = tilt
 	torso.rotation.x = (-.19-.28*climb)*moving*(1.-prone)
 	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet+bank
+	# Modify only the upper body. Blend out before contact with the wall.
+	var form: float = (1. if run_style==1 else -1. if run_style==2 else 0.)*moving*(1.-smoothstep(91.,98.,d))*(1.-burst)
+	torso.rotation.x -= .14*form
+	torso.rotation.y += .08*form*swing
 	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*sin(arc*2.)+.24*launch) + .2*burst
 	if support>0.:
 		var slope := atan(SLOPE)
@@ -356,7 +363,7 @@ func pose(d: float, reveal: float):
 		var bend = maxf(0.,cos(phase)*side)*moving
 		joints[0].rotation.x = lerpf(.78*stride+.31*bend+.32*climb,.21*stride,prone)
 		joints[1].rotation.x = lerpf(-1.22*bend-.35*climb,-.19*bend,prone)
-		var arm = -.67*stride + climb*(1.65-.45*stride)
+		var arm = -(.67+.17*form)*stride + climb*(1.65-.45*stride)
 		var stroke := PI*(1-i)-crawl
 		var recovery := maxf(0.,-sin(stroke))
 		var pull := maxf(0.,sin(stroke))
@@ -376,7 +383,7 @@ func pose(d: float, reveal: float):
 			arm = lerpf(0.,reach,glide)
 		joints[2].rotation.x = arm
 		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+(.32+.23*launch+.48*settle+lead*.38)*glide+1.24*burst)
-		joints[3].rotation.x = moving*(1.32-.5*climb)*(1.-prone)+wet*(.79*pull+1.23*recovery)
+		joints[3].rotation.x = moving*(1.32+.26*form-.5*climb)*(1.-prone)+wet*(.79*pull+1.23*recovery)
 		joints[4].rotation.x = 0.
 		if flying>0.:
 			var tuck: float = settle*4.*glide*(1.-glide)
