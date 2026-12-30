@@ -6,6 +6,9 @@ func _initialize():
 func check():
 	var mode = OS.get_cmdline_user_args()[0]
 	assert(OS.get_environment("FB_RECOVERY_TEST")=="isolated")
+	if mode=="launch":
+		check_launch()
+		return
 	var g = load("res://race.tscn").instantiate()
 	root.add_child(g)
 	g.set_physics_process(false)
@@ -14,7 +17,9 @@ func check():
 	if mode=="start":
 		assert(not g.running and g.finishes==0)
 		g.tap_action()
-		for i in 41: g.advance(1./60)
+		for i in 150: g.advance(1./60)
+		g.lock_start()
+		assert(g.launch_level()==1)
 	elif mode=="done":
 		assert(not g.running and g.finishes==2 and g.awakened)
 		assert(not g.memory_frames.is_empty() and not g.frames.is_empty())
@@ -32,7 +37,7 @@ func check():
 		assert(not FileAccess.file_exists(g.CHECKPOINT))
 		match mode:
 			"reveal":
-				assert(g.start_ticks==139)
+				assert(g.start_ticks==450 and g.launch_level()==1)
 				while g.running and g.reveal<=0: g.advance(1./60)
 				assert(g.surge)
 				for i in 40: g.advance(1./60)
@@ -64,4 +69,25 @@ func check():
 	quit()
 
 func snapshot(g):
-	return [g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
+	return [g.attempts,g.locks,g.dist,g.race_time,g.start_ticks,g.boost,g.reveal,g.surge,g.results,g.frames,g.splits.times,g.splits.activation,g.profile_code()]
+
+func check_launch():
+	for level in 4:
+		var g = load("res://race.tscn").instantiate()
+		root.add_child(g)
+		g.set_physics_process(false)
+		g.tap_action()
+		for i in 600:
+			if i in [132,348,510] and g.launch_level()<level: g.lock_start()
+			g.advance(1./60)
+		assert(g.launch_level()==level and g.race_time==0. and not g.used)
+		for i in 120: g.advance(1./60)
+		var distance = g.dist[0]
+		assert(is_equal_approx(distance,12.*(1.+level*.12)))
+		g.advance(1./60)
+		assert(is_equal_approx(g.dist[0]-distance,.1))
+		g.tap_action()
+		assert(g.used and g.boost==5.)
+		print("PASS: level ",level," distance ",distance," expiration and independent Overdrive")
+		g.free()
+	quit()
