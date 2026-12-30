@@ -307,3 +307,14 @@ SHA256 326599f5fb6da0aaae5fbb4d5b243c72fb1c4946c0c094c8751afd14f418657f
 Climb now has a faceted basalt surface and tapered grips with amber contact faces, lighter lips and darker sides. 828 grips at 10 triangles each plus 1344 rock triangles total 9624 vs 9936 for the previous boxes. One extra static surface. No change to movement, profile, camera, provisional timing or Graphics Test route.
 
 81 headless checks passed including grip coverage, 216 hand and foot contacts, bank and camera clearance, replay, checkpoint and touch. Two comparisons of six-climber view updates (five warm 400-sample batches per build, order reversed on repeat) gave medians in us for 0.37 vs 0.38 of 234.77 vs 272.24 and 158.14 vs 156.41. Inconclusive, no GPU or phone measurement. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and assets verified. Pending rendered QA. Inspect 100–200 m contacts and lane visibility, compare two consecutive Galaxy Graphics Tests. Next candidate is aerial course depth and speed cues with flight and input visibility checks.
+
+## Android 0.39 | 2026-12-30
+
+[Fatebreakers-0.39-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-357df956ed248191b3bcb6053ad81901_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-357df956ed248191b3bcb6053ad81901_ff42dff4b4d081919d9fd54f2d291234
+SHA256 85532897267c67e68c63138eff490f67a70fe7f7b56cb9fa376b43508428a86b
+27776717 bytes. Separate trial39 with a fresh debug key. Keep previous app and transfer profile before racing. Clips stay local.
+
+Replaced the flight road and arrows with takeoff and landing decks, open air at 305–390 m, gold edge markers and a lower city of 120 buildings. Baked together with the floating islands in the district mesh, 5436 triangles within the 6000 cap. No changes to flight speed, camera, controls, provisional timing, profiles or Graphics Test route.
+
+82 headless checks passed including platform and rooftop clearance, camera rays, flight continuity and touchdown, replay, recovery and touch. Median six-flyer view update over five warm 400-sample batches was 129.81 us in 0.38 and 132.19 us in 0.39. Overlapping ranges, no GPU inference. Godot 4.8 stable, JDK 17, SDK 36, APK v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Rendered QA pending. Inspect altitude, group readability and Skybreak gates, then compare two consecutive S21 FE Graphics Tests. Next candidate is a distinct starting street and launch markings that retain charge contrast.
