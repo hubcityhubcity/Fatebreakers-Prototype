@@ -614,7 +614,7 @@ func stage_marks(track, stage, length):
 	else:
 		marks.mesh = BoxMesh.new()
 	var transforms = []
-	var spacing = [10.,FighterRig.RUNG,5.,9.][stage]
+	var spacing = [10.,FighterRig.RUNG][stage]
 	for i in int(length / spacing):
 		var at = length*.5 - (i+.5)*spacing
 		for lane in 6:
@@ -624,10 +624,6 @@ func stage_marks(track, stage, length):
 					transforms.append(Transform3D(Basis.from_scale(Vector3(.11,.02,2.2)),Vector3(x,.12,at)))
 				1:
 					transforms.append(Transform3D(Basis.from_scale(Vector3(1.13,.10,.31)),Vector3(x,FighterRig.TOP-.05,at)))
-				3:
-					for side in [-1,1]:
-						var arrow = Basis(Vector3.UP,-side*.8)*Basis.from_scale(Vector3(1.05,.03,.15))
-						transforms.append(Transform3D(arrow,Vector3(x+.36*side,.12,at)))
 	if test and stage==1:
 		var surface = marks.mesh.surface_get_arrays(0)
 		var vertices = surface[Mesh.ARRAY_VERTEX]
@@ -680,6 +676,36 @@ class District:
 			colors.append_array([dye,dye,dye])
 			indices.append_array([n,n+1,n+2])
 
+	# Rooftops sit well below the entire flight corridor. Near, regularly
+	# spaced beacons pass faster in projection than the city beneath them.
+	func skyline(origin: Vector3, verify: bool):
+		var first := vertices.size()
+		var street := origin+Vector3(0,-32.,0)
+		var across := Vector3.RIGHT*36.
+		var road := Vector3.FORWARD*124.
+		face(street-across,street+across,street+across+road,street-across+road,Color("191635"))
+		for row in 15:
+			for col in 8:
+				var phase := row*3.39+col*2.73
+				var h := 9.+4.*sin(phase)+2.8*cos(col*.94+row*.63)
+				var block := street+Vector3((col-3.5)*8.,0.,-5.-row*8.)
+				var width := 5.2+.9*sin(phase*.71)
+				pillar(block+Vector3.UP*h*.5,Vector3(width,h,5.8),Color("494078").darkened(.18+.12*cos(phase)))
+				var roof := block+Vector3.UP*h
+				var glow := Color("df996a") if (row+col)%5==0 else Color("8276c4")
+				for level in 2:
+					var p := roof+Vector3(width*.5+.03,-.65-level*1.1,1.9)
+					var stripe := Vector3.FORWARD*(2.4+.9*sin(phase))
+					face(p,p+stripe,p+stripe+Vector3.UP*.28,p+Vector3.UP*.28,glow)
+				if (col+row)%3==0:
+					pillar(roof+Vector3.UP*.65,Vector3(2.4,1.3,2.6),Color("66558e"))
+			var avenue := street+Vector3(0,.04,-9.-row*8.)
+			face(avenue-across,avenue+across,avenue+across+Vector3.FORWARD*.23,avenue-across+Vector3.FORWARD*.23,Color("765379"))
+		if verify:
+			for i in range(first,vertices.size()):
+				assert(vertices[i].is_finite() and vertices[i].y<origin.y-14.)
+			assert(vertices.size()>first+3000)
+
 	func build(stage: int, origin: Vector3, rise: float, checks: Array, verify: bool):
 		var accent := Color(["f6ae72","c29aff","71e5d5","ffd783"][stage])
 		# Keep silhouettes across the lanes from the tracking camera.
@@ -726,6 +752,11 @@ class District:
 				var edge := origin+Vector3(side*8.38,rise*i/25.,-4.*i-2.)
 				if verify and side==1:
 					checks.append(AABB(edge-Vector3(.38,2.375,1.98),Vector3(.76,2.42,3.96)))
+				if stage==3:
+					# Pointed, suspended gold markers. Leave open air between pairs.
+					pillar(edge-Vector3.UP*.84,Vector3(.55,1.6,.85),Color("675091"),.04,1.)
+					pillar(edge,Vector3(.62,.08,2.4 if i%5==0 else 1.1),accent)
+					continue
 				pillar(edge-Vector3.UP*1.2,Vector3(.76,2.35,3.96),Color("453667"),.6,1.)
 				pillar(edge,Vector3(.73,.09,3.64),accent)
 		if stage==2:
@@ -733,6 +764,29 @@ class District:
 		if verify:
 			for v in vertices:
 				assert(v.is_finite() and absf(v.x)>=7.99)
+		if stage==3:
+			skyline(origin,verify)
+			# Two short decks share the scenery mesh. Leave open air
+			# between 305 and 390 m and extend past the finish stripe.
+			var start := vertices.size()
+			for span in [Vector2(0,5),Vector2(90,106)]:
+				var near_edge := origin+Vector3(0,rise*span.x/100.-.015,-span.x)
+				var far_edge := origin+Vector3(0,rise*span.y/100.-.015,-span.y)
+				var half := Vector3.RIGHT*8.
+				face(near_edge-half,near_edge+half,far_edge+half,far_edge-half,Color("382868"))
+				for end in [near_edge,far_edge]:
+					face(end-half,end+half,end+half-Vector3.UP*.3,end-half-Vector3.UP*.3,accent)
+				for lane in 7:
+					var offset := Vector3((lane-3)*2.5,.015,0)
+					var w := Vector3.RIGHT*.025
+					face(near_edge+offset-w,near_edge+offset+w,far_edge+offset+w,far_edge+offset-w,Color("8270c5"))
+			if verify:
+				assert(vertices.size()-start==80)
+				for i in range(start,vertices.size(),4):
+					var mid := (vertices[i]+vertices[i+2])*.5
+					assert(mid.z>=-305. or mid.z<=-390.)
+					assert(absf(mid.y-origin.y+(mid.z-origin.z)*.35)<.32)
+				print("PASS: open flight span, rooftop clearance and landing pads")
 		for boundary in (2 if stage==3 else 1):
 			var line := origin+Vector3(0,rise,-100.)*boundary
 			for tile in range(1,32,2):
@@ -866,13 +920,14 @@ func _ready():
 	for s in 4:
 		var a = point(s*100)
 		var b = point(s*100+100)
+		var district = District.new()
+		add_child(district.build(s,a,b.y-a.y,ledge_bounds,test))
+		if test: district_triangles.append(district.indices.size()/3)
+		if s==3: continue
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
 		if s in [1,2]: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
 		track.rotation.x = atan2(b.y-a.y,100)
 		stage_marks(track,s,a.distance_to(b))
-		var district = District.new()
-		add_child(district.build(s,a,b.y-a.y,ledge_bounds,test))
-		if test: district_triangles.append(district.indices.size()/3)
 		for lane in 7:
 			box(track,Vector3(.045,.02,a.distance_to(b)),Vector3((lane-3)*2.5,.11,0),"8270c5")
 	for i in 6:
