@@ -240,3 +240,14 @@ SHA256 e95e2c6cd91df2f72dd3b0909a864c657faa0d00a3bae464402d67ebab67c6f5
 27748045 bytes. Separate trial32 after debug key reset. Keep prior app and transfer before racing. Graphics Test safe before transfer.
 
 All six crouch with fixed sole targets and breathing. Front three-quarter push-in, lock-scaled track arcs and launch streaks, then return to tracking. Timing geometry, race rules, saves and Graphics Test unchanged. 31 regression, 21 simulated touch, five process recovery and eight launch checks passed including camera/torso recovery, anchored soles, pause and FX counts. Zero through three locks still give 12, 13.44, 14.88 and 16.32 m after two seconds. Five warm 600-tick headless perfect starts measured 6.21 us/tick median in 0.31 and 65.99 in 0.32. GPU and phone appearance unmeasured. Verify launch separately in a live race plus two Graphics Test runs against the table in 0.28. Godot 4.8 stable, SDK 36, APK v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Next bounded pass should focus on dynamic Crimson Overdrive feedback with clean replay and no input interruption.
+
+## Android 0.33 | 2026-12-29
+
+[Fatebreakers-0.33-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-a8582ce8b9dc819186a53d148052ddb4_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-a8582ce8b9dc819186a53d148052ddb4_ff42dff4b4d081919d9fd54f2d291234
+SHA256 3df8e4cef953d880b6afcef6afc4b51b1b4bc43d3bcabd50648cc69a91b6f4ff
+27752141 bytes. Separate trial33 with new debug key. Keep previous app, transfer before racing. Graphics Test safe before transfer.
+
+Crimson Overdrive now pulses the field of view, expands a pressure ring and emits two terrain-following trails. Awakening takes precedence. No rule, speed, timing, profile or Graphics Test changes. Six-field clip frames store age and remaining seconds in Vector2. Legacy three-to-five-field frames play without inferred effects. Only the existing closing stretch from 275 m is recorded. Try activation around 320 m then seek backward in Watch Finish.
+
+Fixed a MultiMesh duplication error with an independent pool. Clean rerun passed 33 race, 21 simulated touch, five process recovery and eight launch checks including saved timing, reverse seek, cleanup, legacy frames and invalid clock rejection. Five warm 400-sample boosted headless view batches gave median 115.5 us/update in 0.32 and 148.9 in 0.33. No on-device timings for this build. Compare Galaxy runs to table in 0.28 and evaluate live boost separately. Godot 4.8 stable, SDK 36. APK v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Next candidate is a bounded replay highlight for earlier activations without replacing saved awakening or finish clips.
