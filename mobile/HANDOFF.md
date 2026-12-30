@@ -274,3 +274,14 @@ SHA256 e399423a62e8ac25e5f6df1b2d35fcd8e2345898741e047be300bb4639764d56
 Last completed race with Overdrive saves a separate in-game replay from activation through expiry or player finish, capped at 600 samples. No pre-roll or video export. Finish and awakening retain independent slots. No change to provisional 0.34 timing, camera direction, profile or Graphics Test. Test early activation, finish, tap OVERDRIVE at bottom left, seek and exit. Compare two Galaxy Graphics Tests and live start difficulty. No new physical measurements yet.
 
 Clean run passed 74 checks including all three touch widths, exact pending clip restoration at 140 m, reload of 301 samples and retention across an unboosted finish. Median headless time over five warm 301-tick early boosts was 147.96 us/tick in 0.34 and 144.35 in 0.35. Ranges overlap, no GPU inference. Godot 4.8 stable, JDK 17, SDK 36, APK signatures v2/v3, alignment, ZIP, ARM64, launcher, landscape and compiled assets verified. Next candidate is a short lead-in for highlight context with deterministic launch camera and streaks on immediate boosts.
+
+## Android 0.36 | 2026-12-30
+
+[Fatebreakers-0.36-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-f7286b73a8ac81918e423cafc18efd86_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-f7286b73a8ac81918e423cafc18efd86_ff42dff4b4d081919d9fd54f2d291234
+SHA256 8c743570b4b4571d0db2217d890041618a6cd4a69333ca786acca15cd9525bdd
+27756237 bytes. Separate trial36 with a fresh debug key. Keep earlier app and transfer profile before racing. Clips remain local.
+
+OVERDRIVE includes up to 90 prior ticks (1.5 s), with BOOST jumping to activation. Early samples store launch tick and power for camera, posture and streaks during seeking. Immediate boosts begin at activation. No change to provisional three-window timing, race balance, profiles or Graphics Test. No video export.
+
+79 checks passed, including 27 simulated touch checks at three widths, live versus saved launch pose/camera/FX after reverse seek, checkpoint lead-in restoration, legacy drive loading and invalid clip rejection. Use FB_RECOVERY_TEST=isolated with fresh XDG_DATA_HOME for replay_touch_test.gd as well as recovery_test.gd because both write test clips. Median headless tick over five warm 600-step batches with activation at tick 270 was 250.35 us for 0.35 and 223.82 us for 0.36. Ranges overlap, no device speed conclusion. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and assets verified. Pending phone check of early boost, BOOST jump, launch difficulty and two Graphics Tests. Next candidate is terrain detail visible in directed water shots with bounded geometry and unchanged contacts.
