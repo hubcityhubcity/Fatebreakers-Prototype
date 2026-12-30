@@ -339,3 +339,14 @@ SHA256 98e074722ba73a518631012cb37e1a7e6baff00b815e3c377f40618536b3bae4
 [Fatebreakers-0.41-meshes.png](https://chatgpt.com/library?file_id=libfile_fde3_f-c78e21639cb08191982a0bfa3b9b2089_ff42dff4b4d081919d9fd54f2d291234&account_id=personal) is an orthographic CPU projection of torso geometry for inspection, not a phone screenshot.
 
 Six fixed cosmetic designs with varied jaw, cheek, nose, lip and eye proportions. Short coils, afro, low fade, locs, braided rows and puffs. No character selection yet. No changes to stats, progression, provisional timing, rig or Graphics Test. 84 headless checks passed including identity across transformations and seeking, touch and recovery. Six torso surfaces total 8624 triangles vs 7272 before. Five warm headless six-racer construction batches took 7.48 ms median vs 7.07 before. This measures setup only. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets verified. Pending Galaxy close-up and two Graphics Tests. Next candidate is independent cosmetic choice with saved identity and replay compatibility.
+
+## Android 0.42 | 2026-12-30
+
+[Fatebreakers-0.42-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-1e73e908103c81918bae535ea1e396b8_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-1e73e908103c81918bae535ea1e396b8_ff42dff4b4d081919d9fd54f2d291234
+SHA256 4b4488261a4eb166f33366341abee9846df71d7efd62dede1b798835ba761464
+27789005 bytes. Separate trial42 with fresh debug key. Retain previous app and transfer profile before racing. Clips and appearance stay local.
+
+Choose Trial → Appearance. Six faces, hair styles and tones selected independently with rotation and local save. Prototype geometry. Recorded identity restored during saved replay, legacy clips use default. Kept earned ribbons attached when replacing the rig. No stat, profile code, race camera, provisional timing or Graphics Test changes.
+
+88 headless checks passed including touch at three widths, Android Back simulation, save and scene reload, legacy playback, recovery, all three sweeps and launch distances of 12/13.44/14.88/16.32 m. All 216 looks constructed with one torso surface and unchanged player phase. Eleven alternating warm six-racer setup batches had medians of 31.955 ms on 0.41 and 30.132 ms on 0.42 with overlapping ranges. Setup only, no GPU inference. Godot 4.8 stable, JDK17, SDK36. Verified APK v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets. Pending Galaxy portrait framing, in-race identity, timing feel and two consecutive Graphics Tests. Next candidate is portable appearance with legacy profile imports preserved.
