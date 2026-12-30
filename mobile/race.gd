@@ -608,7 +608,11 @@ func stage_marks(track, stage, length):
 		return
 	var marks = MultiMesh.new()
 	marks.transform_format = MultiMesh.TRANSFORM_3D
-	marks.mesh = BoxMesh.new()
+	if stage==1:
+		build_cliff(track,length)
+		marks.mesh = grip_mesh()
+	else:
+		marks.mesh = BoxMesh.new()
 	var transforms = []
 	var spacing = [10.,FighterRig.RUNG,5.,9.][stage]
 	for i in int(length / spacing):
@@ -625,7 +629,19 @@ func stage_marks(track, stage, length):
 						var arrow = Basis(Vector3.UP,-side*.8)*Basis.from_scale(Vector3(1.05,.03,.15))
 						transforms.append(Transform3D(arrow,Vector3(x+.36*side,.12,at)))
 	if test and stage==1:
-		for frame in transforms: rung_frames.append(track.global_transform*frame)
+		var surface = marks.mesh.surface_get_arrays(0)
+		var vertices = surface[Mesh.ARRAY_VERTEX]
+		var tri_count = surface[Mesh.ARRAY_INDEX].size()/3
+		assert(tri_count==10 and tri_count*transforms.size()+1344<12*transforms.size())
+		for frame in transforms:
+			var low = frame*vertices[0]
+			var high = frame*vertices[2]
+			assert(is_equal_approx(low.y,FighterRig.TOP) and is_equal_approx(high.y,FighterRig.TOP))
+			assert(low.x<frame.origin.x-.325 and high.x>frame.origin.x+.325)
+			assert(low.z>frame.origin.z and high.z<frame.origin.z)
+			assert((frame*vertices[6]).y<.06)
+			rung_frames.append(track.global_transform*frame)
+		print("PASS: cliff clearance, grip coverage and climb triangles ",tri_count*transforms.size()+1344)
 	marks.instance_count = transforms.size()
 	for i in transforms.size(): marks.set_instance_transform(i,transforms[i])
 	var group = MultiMeshInstance3D.new()
@@ -633,7 +649,7 @@ func stage_marks(track, stage, length):
 	var mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(course_map.PALETTE[stage]).darkened(.32)
-	group.material_override = mat
+	if stage!=1: group.material_override = mat
 	track.add_child(group)
 
 # Bake flat-shaded architecture once per district. No per-frame scenery work.
@@ -723,7 +739,7 @@ class District:
 				pillar(line+Vector3(tile*.5-7.75,.08,0),Vector3(.5,.035,.35),Color("fff8e0"))
 		return bake()
 
-	func bake():
+	func surface() -> ArrayMesh:
 		var data := []
 		data.resize(Mesh.ARRAY_MAX)
 		data[Mesh.ARRAY_VERTEX] = vertices
@@ -737,9 +753,62 @@ class District:
 		paint.vertex_color_is_srgb = true
 		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mesh.surface_set_material(0,paint)
+		return mesh
+
+	func bake():
 		var node := MeshInstance3D.new()
-		node.mesh = mesh
+		node.mesh = surface()
 		return node
+
+# Track-local relief stays below the lane dividers. Keep the grip tops
+# aligned with the existing contact plane and bury their bases in stone.
+const ROCK_ROWS = 56
+const ROCK_COLS = 12
+func stone_corner(col: int, row: int, length: float) -> Vector3:
+	var x := -8.+16.*col/ROCK_COLS
+	var z := length*(.5-float(row)/ROCK_ROWS)
+	var phase := col*2.61+row*1.87
+	if col>0 and col<ROCK_COLS: x += .29*sin(phase)
+	if row>0 and row<ROCK_ROWS: z += .42*cos(phase*1.71)
+	return Vector3(x,.084+.014*sin(phase*2.31),z)
+
+func build_cliff(track, length: float):
+	var rock := District.new()
+	for row in ROCK_ROWS:
+		for col in ROCK_COLS:
+			var a := stone_corner(col,row,length)
+			var b := stone_corner(col+1,row,length)
+			var c := stone_corner(col+1,row+1,length)
+			var d := stone_corner(col,row+1,length)
+			var vein := sin(col*1.65+row*.59+.52*cos(row*1.42))
+			var dye := Color("211c40").lerp(Color("594582"),.46+.28*vein+.19*sin(row*3.14+col*.78))
+			rock.face(a,b,c,d,dye)
+			rock.colors[rock.colors.size()-1] = dye.darkened(.34)
+			rock.colors[rock.colors.size()-3] = dye.lerp(Color("9874bd"),.16 if vein<.88 else .52)
+	var wall: MeshInstance3D = rock.bake()
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	track.add_child(wall)
+	if test:
+		for v in rock.vertices:
+			assert(v.is_finite() and absf(v.x)<=8. and absf(v.z)<=length*.5)
+			assert(v.y>.06 and v.y<.1)
+		assert(rock.indices.size()/3==1344)
+
+func grip_mesh() -> ArrayMesh:
+	var grip := District.new()
+	var a := Vector3(-.42,.5,.39)
+	var b := Vector3(.42,.5,.39)
+	var c := Vector3(.42,.5,-.39)
+	var d := Vector3(-.42,.5,-.39)
+	var base := [Vector3(-.5,-1.,.5),Vector3(.5,-1.,.5),Vector3(.5,-1.,-.5),Vector3(-.5,-1.,-.5)]
+	var rim := [a,b,c,d]
+	grip.face(a,b,c,d,Color("ffce83"))
+	grip.colors[0] = Color("fff0bc")
+	grip.colors[1] = Color("fff0bc")
+	for i in 4:
+		var j := (i+1)%4
+		grip.face(rim[i],rim[j],base[j],base[i],Color(["a44f39","d97a41","744058","94415a"][i]))
+	return grip.surface()
 
 # Flat, opaque facets preserve the hand contact plane. Coordinates are
 # local to the swim deck, whose center is 0.11 m below the waterline.
@@ -798,7 +867,7 @@ func _ready():
 		var a = point(s*100)
 		var b = point(s*100+100)
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
-		if s==2: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
+		if s in [1,2]: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
 		track.rotation.x = atan2(b.y-a.y,100)
 		stage_marks(track,s,a.distance_to(b))
 		var district = District.new()
