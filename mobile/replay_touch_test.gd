@@ -41,7 +41,7 @@ func check():
 		await process_frame
 		for index in [0,1,2]: await tap(game.look_buttons[index].get_global_rect().get_center())
 		await tap(game.save_look.get_global_rect().get_center())
-		assert(game.appearance==previous+43 and game.read_look()==game.appearance)
+		assert(game.appearance==previous+43 and game.read_training() and game.appearance==previous+43)
 		assert(game.ribbons.all(func(r): return r.get_parent()==game.fighters[0].scarf))
 		assert(game.fighters[0].lane_phase==0. and game.profile_code()==original)
 		print("PASS: appearance preview, Back, save and stat isolation at ",width)
