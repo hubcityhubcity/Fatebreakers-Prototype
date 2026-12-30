@@ -285,3 +285,14 @@ SHA256 8c743570b4b4571d0db2217d890041618a6cd4a69333ca786acca15cd9525bdd
 OVERDRIVE includes up to 90 prior ticks (1.5 s), with BOOST jumping to activation. Early samples store launch tick and power for camera, posture and streaks during seeking. Immediate boosts begin at activation. No change to provisional three-window timing, race balance, profiles or Graphics Test. No video export.
 
 79 checks passed, including 27 simulated touch checks at three widths, live versus saved launch pose/camera/FX after reverse seek, checkpoint lead-in restoration, legacy drive loading and invalid clip rejection. Use FB_RECOVERY_TEST=isolated with fresh XDG_DATA_HOME for replay_touch_test.gd as well as recovery_test.gd because both write test clips. Median headless tick over five warm 600-step batches with activation at tick 270 was 250.35 us for 0.35 and 223.82 us for 0.36. Ranges overlap, no device speed conclusion. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and assets verified. Pending phone check of early boost, BOOST jump, launch difficulty and two Graphics Tests. Next candidate is terrain detail visible in directed water shots with bounded geometry and unchanged contacts.
+
+## Android 0.37 | 2026-12-30
+
+[Fatebreakers-0.37-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-ff0b81f30e648191aa3dabaedcac4351_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-ff0b81f30e648191aa3dabaedcac4351_ff42dff4b4d081919d9fd54f2d291234
+SHA256 21f188ac4c4b3323dacd2f99d31fde95ddd9272dc0b998cf93400939e7360e2a
+27760333 bytes. Separate trial37 with fresh debug key. Keep earlier app and transfer profile before racing. Clips remain local.
+
+Swim deck now uses opaque turquoise facets with darker aqueduct bands and distance-driven moving glints. Two surfaces totaling 3168 triangles replace 360 box marks (4320 triangles), one extra surface submission. Contact plane, stroke, camera, race logic, profile, provisional charge timing and Graphics Test route unchanged.
+
+80 headless checks passed, including bank bounds, waterline, glint reverse seek, hand contacts, all three touch layouts and checkpoint recovery. Median headless six-swimmer view update over five warm 400-sample batches was 260.03 us on 0.36 and 248.63 us on 0.37. Ranges overlap. No GPU inference. Display unavailable, no rendered or phone QA. Godot 4.8 stable, JDK 17, SDK 36, v2/v3 signatures, alignment, ZIP, launcher, landscape, ARM64 and assets verified. Compare two S21 FE Graphics Tests and inspect the 200–300 m swim for shimmer, lane readability and wake contrast. Next candidate is cliff depth and handhold readability while preserving 216 contact checks.
