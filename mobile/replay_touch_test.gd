@@ -1,4 +1,4 @@
-# Run with godot --headless --script replay_touch_test.gd
+# Run with a fresh XDG_DATA_HOME and FB_RECOVERY_TEST=isolated using godot --headless --script replay_touch_test.gd
 extends SceneTree
 
 func _initialize():
@@ -13,6 +13,7 @@ func tap(pos):
 		await process_frame
 
 func check():
+	assert(OS.get_environment("FB_RECOVERY_TEST")=="isolated")
 	Input.emulate_mouse_from_touch = true
 	var game = load("res://race.tscn").instantiate()
 	root.add_child(game)
@@ -143,8 +144,12 @@ func check():
 		assert(game.camera.fov==54. and game.action.visible)
 		assert(game.action.get_global_rect()==input_rect)
 		print("PASS: timing prompt, rivalry framing and fixed boost target at ",width)
+		var delay = 0 if width==1280 else 16 if width==1560 else 128
+		for tick in delay: game.advance(1./60)
 		await tap(game.action.get_global_rect().get_center())
-		for tick in 60: game.advance(1./60)
+		for tick in 6: game.advance(1./60)
+		var live = pose(game)
+		for tick in 54: game.advance(1./60)
 		await tap(game.action.get_global_rect().get_center())
 		assert(game.used and is_equal_approx(game.boost,4.+.2*game.ranks[4]))
 		assert(game.charge.visible and game.lights.all(func(light):return not light.visible))
@@ -167,7 +172,9 @@ func check():
 		game.show_course()
 		assert(not game.coach.visible and not game.charge.visible)
 		print("PASS: countdown, double taps, boost duration and layout at ",width)
-		game.drive_clip = game.drive_pending
+		assert(game.save_clip("drive",game.drive_pending))
+		game.drive_clip = game.load_clip("drive")
+		assert(game.drive_clip==game.drive_pending)
 		game.show_clips()
 		await process_frame
 		var rect = game.drive_button.get_global_rect()
@@ -176,11 +183,24 @@ func check():
 		var before_drive = game.profile_code()
 		await tap(rect.get_center())
 		assert(game.cursor==0 and not game.drive_button.visible)
-		game.display_clip(45)
-		assert(game.drive_fx.visible)
+		var onset = mini(90,maxi(0,delay-1))
+		assert(game.moment==onset and game.moment_button.text=="BOOST")
+		game.display_clip(onset+55)
+		game.display_clip(onset+6)
+		assert(game.drive_fx.visible and pose(game)==live)
 		game.display_clip(0)
-		assert(game.drive_fx.visible and game.playing[0][5].x==0.)
+		assert(game.drive_fx.visible==(delay==0))
+		await process_frame
+		await tap(game.moment_button.get_global_rect().get_center())
+		assert(game.cursor==onset+1 and game.drive_fx.visible)
+		print("PASS: live launch parity, seek and boost jump at ",width)
 		await tap(game.replay.get_global_rect().get_center())
 		assert(game.cursor<0 and game.drive_button.visible and game.profile_code()==before_drive)
 		print("PASS: Overdrive touch, seek and exit at ",width)
 	quit()
+
+func pose(game):
+	var fx = game.launch_fx
+	return [game.camera.global_transform,game.camera.fov,game.fighters[0].torso.global_transform,
+		fx.visible,fx.multimesh.visible_instance_count if fx.visible else 0,
+		fx.multimesh.get_instance_transform(0) if fx.visible else Transform3D.IDENTITY]
