@@ -350,3 +350,14 @@ SHA256 4b4488261a4eb166f33366341abee9846df71d7efd62dede1b798835ba761464
 Choose Trial → Appearance. Six faces, hair styles and tones selected independently with rotation and local save. Prototype geometry. Recorded identity restored during saved replay, legacy clips use default. Kept earned ribbons attached when replacing the rig. No stat, profile code, race camera, provisional timing or Graphics Test changes.
 
 88 headless checks passed including touch at three widths, Android Back simulation, save and scene reload, legacy playback, recovery, all three sweeps and launch distances of 12/13.44/14.88/16.32 m. All 216 looks constructed with one torso surface and unchanged player phase. Eleven alternating warm six-racer setup batches had medians of 31.955 ms on 0.41 and 30.132 ms on 0.42 with overlapping ranges. Setup only, no GPU inference. Godot 4.8 stable, JDK17, SDK36. Verified APK v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets. Pending Galaxy portrait framing, in-race identity, timing feel and two consecutive Graphics Tests. Next candidate is portable appearance with legacy profile imports preserved.
+
+## Android 0.43 | 2026-12-30
+
+[Fatebreakers-0.43-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-cdd09dafd6748191b70e8d1f74522686_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-cdd09dafd6748191b70e8d1f74522686_ff42dff4b4d081919d9fd54f2d291234
+SHA256 b7e8fef265c4bf73ff09c67c32af4bb8a881000a622f1e3d4b87a4f620dfd69b
+27789005 bytes. Separate trial43 package with fresh local debug key. Keep the old app and restore before the first race. Source through 157a42ca5f9119363c88092a5fec19854f09be1f.
+
+Transfer now exports FB4 after racing. It wraps progress with the saved look. FB1–FB3 restore progress while keeping the destination look. A 0.42 code cannot supply its local appearance, so reselect it once. Replays remain local. Appearance shares the atomic training snapshot and backup. Race checkpoint identity stays independent of cosmetics.
+
+89 headless regression checks passed including full records, typo rejection, failed write rollback, overwrite protection, restart, replay, three touch widths and launch distances 12/13.44/14.88/16.32 m. Three supplemental checks covered FB1, bad appearance with valid check digits and all 216 looks transferred with unchanged progression and final reload. No race-loop, geometry, camera, provisional charge or Graphics Test changes. Godot 4.8 stable matching templates, JDK 21 and Android SDK 36. Verified v2/v3 signatures, alignment, archive, ARM64, launcher, landscape and compiled assets. No physical timing for this build. Next candidate is a bounded cosmetic posture preview for body and motion variation. Compare two Galaxy Graphics Tests with the recorded baseline on the next visual build.
