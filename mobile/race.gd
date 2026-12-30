@@ -1039,6 +1039,26 @@ func _ready():
 		dismiss.pressed.emit()
 		assert(not selector.visible and selected_trial()==0)
 		print("PASS: first launch course lock, modal input isolation and cancel")
+		# Portraits stay on the existing torso surface with no extra draw per feature.
+		var identities := []
+		var silhouettes := []
+		var torso_budget := 0
+		for racer in fighters:
+			var body = racer.torso.get_child(0).mesh
+			assert(body.get_surface_count()==1)
+			var geometry = body.surface_get_arrays(0)
+			torso_budget += geometry[Mesh.ARRAY_INDEX].size()/3
+			var bounds = body.get_aabb()
+			assert(bounds.end.y<1.3 and bounds.end.y>.98 and bounds.size.x<.8)
+			for vertex in geometry[Mesh.ARRAY_VERTEX]: assert(vertex.is_finite())
+			assert(not silhouettes.has(bounds.size))
+			silhouettes.append(bounds.size)
+			identities.append(body)
+		assert(identities.size()==6 and torso_budget<=9000)
+		for at in [0.,150.,250.,345.,300.,345.,0.]:
+			render_race([at,at,at,at,at,at],1.25 if at==300. else 0.,3)
+			for i in 6: assert(fighters[i].torso.get_child(0).mesh==identities[i])
+		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
