@@ -394,3 +394,14 @@ SHA256 ca9c52bf1302354d96c189b4dd69ead3a979df424b8f18193b2ed35e32468668
 Choose Trial → Appearance → Height. Standard, Short and Tall vary torso length by up to 0.065 units and move head, shoulders, clasp, scarf and mantle with it. Lower body stays fixed. Climbing solver uses adjusted shoulders. FB7 and clip v5 preserve nonstandard heights. Standard retains previous formats. Prototype art, unchanged stats, camera direction, provisional timing and Graphics Test.
 
 92 checks passed on clean headless rerun including 108 palm and sole targets across all heights, touch at three widths, recorded height restoration, launch and recovery. Supplemental full-record FB4–7 boundaries passed including invalid height rejection. Twelve warm construction samples per variant gave median 2.803 ms in 0.45 vs 2.879/2.717/2.944 ms for Standard/Short/Tall. Setup only. Godot 4.8 stable, JDK21, SDK36. APK v2/v3 signatures, archive, alignment, landscape launcher, compiled assets and ARM64 verified. ADB daemon unavailable after export. No device run. Pending Galaxy height and camera review and two Graphics Tests. Next candidate is visible exertion and recovery with deterministic replay.
+
+## Android 0.47 | 2026-12-30
+
+[Fatebreakers-0.47-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-c9e79acfc46c8191b76b0e5d61e9177b_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-c9e79acfc46c8191b76b0e5d61e9177b_ff42dff4b4d081919d9fd54f2d291234
+SHA256 e5984c223f0a59760f05f8c5cd0ab3695ee6a2dd95e0f712ec03722d88b9341c
+27797197 bytes. Separate trial47 with temporary debug key. Keep earlier install and restore before racing. Source through b2c4220197280ae9e086e98bfd70b3ad4ec78345.
+
+Visual exertion follows distance on all six rigs. Running shoulders round and swings shorten, swim kicks weaken and airborne elbows and knees bend. Overdrive uses its live or recorded clock to recover form and ease back. No stamina penalty, profile or replay format change. Climb contacts, provisional charge timing, directed cameras and Graphics Test route unchanged.
+
+93 headless checks passed including recovery, reverse seeking, rival isolation, charge and legacy clips. Supplemental comparison to 0.46 matched 2406 root transforms plus running/climbing ankles and climbing/swimming hands. Ten warm alternating 400-sample batches gave median 122.39 vs 130.08 microseconds per six poses. Ranges overlap. No GPU or device inference. Godot 4.8 stable, SDK36, JDK21. Verified v2/v3 signatures, alignment, ZIP, ARM64, launcher, landscape and assets. ADB unavailable after export. Pending two Galaxy Graphics Tests and review of Overdrive around 75 m or 350 m in live race and replay. Next candidate is post-finish breathing and recovery with replay-safe timing.
