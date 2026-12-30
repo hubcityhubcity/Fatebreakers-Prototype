@@ -220,3 +220,14 @@ SHA256 1c1b4a69bbd475f4d675b54bd659c0e608fad36ef446f6cc8915fb276dcd0d32
 27739853 bytes. Separate trial30 with fresh debug key. Keep previous install, transfer before racing. Graphics Test safe before import.
 
 Rivalry pass. Terrain-specific angles blend toward adjacent lanes based on recorded distances. Wide framing at gates, transitions and finish. Last 20 m before hazards now show distance and wait cue, then tap cue at entry. No changes to scoring, profile, replay format or Graphics Test schedule. 31 regression checks including 968 crossover samples, 18 simulated touch checks at three widths and five recovery checks passed. Godot 4.8 stable, SDK 36. Verified v2/v3 signatures, archive, alignment, ARM64, launcher, landscape and compiled scripts. Five warm batches of 400 headless six-racer view updates gave medians 126.3 us for 0.29 and 105.4 us for 0.30. Ranges overlap. No device speedup inferred. Compare first and immediate repeat against Galaxy table in 0.28 section. Check actual visibility and camera comfort during passes. Next bounded gameplay milestone is the agreed ten-second charge start with recovery and compatible resume tests.
+
+## Android 0.31 | 2026-12-29
+
+[Fatebreakers-0.31-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-7c72b959ef8481919c13f62972c7d1c8_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-7c72b959ef8481919c13f62972c7d1c8_ff42dff4b4d081919d9fd54f2d291234
+SHA256 81cf688cf597657505cbf5b6eb90a44921f65e5892bee9f6aa9131322f5b98cf
+27743949 bytes. Separate trial31 after debug key reset. Transfer before racing and keep prior version installed. Graphics Test safe before transfer.
+
+Ten-second launch prototype. One second ready then three 3 s sweeps with one press each. Provisional green zone ±0.30 s around each midpoint. Each lock adds 12% base speed for 120 ticks, independently of Overdrive. Misses retain previous locks and subsequent attempts. No legendary eligibility source exists yet. No extra lock enabled. Checkpoint records tried and hit masks and accepts previous seven-field saves. Profiles and Graphics Test unchanged.
+
+31 regression, 21 touch, five process recovery and four launch checks passed. Use recovery_test.gd -- launch in a separate isolated data directory. Zero through three locks yielded 12, 13.44, 14.88 and 16.32 m after two seconds on fresh Ascension, then baseline speed. Countdown CPU medians over five warm headless batches were 2.61 us/tick in 0.30 and 7.18 in 0.31. Godot 4.8 stable, SDK 36. APK signatures v2/v3, alignment, archive, ARM64, landscape, launcher and compiled assets verified. No new phone data. Compare first and repeat Graphics Test against 0.28 table and test touch timing separately in a race. Next bounded pass is charge animation, launch camera and feedback without moving the target or changing the race rules.
