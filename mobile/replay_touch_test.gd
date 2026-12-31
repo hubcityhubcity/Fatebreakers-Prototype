@@ -42,10 +42,12 @@ func check():
 		await tap(game.customize.get_global_rect().get_center())
 		await process_frame
 		for index in [0,1,2,4,5,6,7]: await tap(game.look_buttons[index].get_global_rect().get_center())
+		if width==1600:
+			for i in 6: await tap(game.look_buttons[1].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[4].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[5].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[6].get_global_rect().get_center())
-		var expected = (previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)+model_offset
+		var expected = (11664 if width==1600 else 0)+(previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)+model_offset
 		assert(game.model.female==(model_offset>0))
 		assert(game.save_look.get_global_rect().end.y<=720 and game.model.physique==(expected/648)%3 and game.model.stature==(expected/1944)%3)
 		assert(game.model.run_style==(game.draft/216)%3 and game.show_stride)
@@ -245,7 +247,7 @@ func check():
 	fresh.close_look(true)
 	fresh.selector.hide()
 	var changed = fresh.appearance
-	assert(changed!=saved)
+	assert(changed!=saved and changed>=11664 and saved>=11664)
 	fresh.toggle_replay(false,false,true)
 	assert(fresh.wearing==saved and fresh.fighters[0].female and fresh.cursor==0 and fresh.fighters[0].run_style==1 and fresh.fighters[0].physique==1 and fresh.fighters[0].stature==1)
 	fresh.toggle_replay()
