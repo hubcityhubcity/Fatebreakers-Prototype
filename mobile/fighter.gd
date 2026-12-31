@@ -189,31 +189,43 @@ const TONES = ["995438","62382c","b57148","784230","cf895d","522f29",
 	"321f21","44282a","885745","aa6348","bf8267","c69a75",
 	"d8a57e","dfa896","e6b68f","efc3ac","f2d2bb","f7dfd4"]
 
+const BASE_LOOKS = 69984
+const DIGITS = [1,3,9,27,81]
+const LOOK_COUNT = BASE_LOOKS*243
+
+static func adjustment(details: int, index: int) -> float:
+	return [0.,1.,-1.][(details/DIGITS[index])%3]
+
 static func tone_index(value: int) -> int:
-	return (value/36)%6+6*(value/23328)
+	return (value/36)%6+6*((value/23328)%3)
 
 static func with_tone(value: int, tone: int) -> int:
-	return value%23328-36*((value/36)%6)+36*(tone%6)+23328*(tone/6)
+	return (value/BASE_LOOKS)*BASE_LOOKS+value%23328-36*((value/36)%6)+36*(tone%6)+23328*(tone/6)
 
-func portrait(style: int, skin: Color, haircut: int):
+func portrait(style: int, skin: Color, haircut: int, details: int):
 	var hair := Color("211927")
 	var w: float = [.187,.195,.175,.19,.18,.20][style]
 	var jaw: float = [.77,.69,.87,.74,.63,.81][style]
 	var nose: float = [.089,.096,.075,.091,.082,.104][style]
 	var gap: float = [.078,.083,.071,.075,.08,.085][style]
 	var lips: float = [.115,.122,.106,.128,.108,.119][style]
+	jaw += .094*adjustment(details,0)
+	var cheek := w+.015*adjustment(details,1)
+	nose *= 1.+.18*adjustment(details,2)
+	var fullness := 1.+.24*adjustment(details,3)
+	gap += .008*adjustment(details,4)
 	shape(Vector3(0,.66,0),Vector3(.20,.19,.2),skin)
 	contour([[Vector3(0,.658,-.048),w*.45,.102,.23],
 		[Vector3(0,.72,-.032),w*jaw*(.94 if female else 1.),.145,.09],
-		[Vector3(0,.804,-.016),w,.176,0.],
+		[Vector3(0,.804,-.016),cheek,.176,0.],
 		[Vector3(0,.92,0),w*.98,.19,.02],
 		[Vector3(0,.97,0),w*.76,.15,.06]],skin,12)
 	shape(Vector3(0,.799,-.187),Vector3(nose*.61,.079,.058),skin.lightened(.092),1.36)
 	shape(Vector3(0,.768,-.192),Vector3(nose,.026,.052),skin.darkened(.054))
-	shape(Vector3(0,.731,-.178),Vector3(lips,.017,.026),skin.lerp(Color("401e31"),.62))
-	shape(Vector3(0,.718,-.178),Vector3(lips*.8,.013,.023),skin.lerp(Color("dc877b"),.46))
+	shape(Vector3(0,.731,-.178),Vector3(lips,.017*fullness,.026),skin.lerp(Color("401e31"),.62))
+	shape(Vector3(0,.718,-.178),Vector3(lips*.8,.013*fullness,.023),skin.lerp(Color("dc877b"),.46))
 	for s in [-1,1]:
-		shape(Vector3(s*w*.966,.812,0),Vector3(.061,.099,.075),skin)
+		shape(Vector3(s*cheek*.966,.812,0),Vector3(.061,.099,.075),skin)
 		shape(Vector3(s*gap,.838,-.174),Vector3(.096,.037,.043),Color("fff0da"),.88,s*.09)
 		shape(Vector3(s*gap,.84,-.193),Vector3(.04,.039,.018),hair)
 		shape(Vector3(s*gap-.006,.848,-.203),Vector3(.01,.009,.004),Color.WHITE,1.,0.,4)
@@ -245,7 +257,7 @@ func build(color, style := 0, appearance := -1):
 	fabric.vertex_color_is_srgb = true
 	fabric.cull_mode = BaseMaterial3D.CULL_DISABLED
 	add_child(torso)
-	portrait(face,skin,haircut)
+	portrait(face,skin,haircut,maxi(appearance,0)/BASE_LOOKS)
 	var coat_start := points.size()
 	shape(Vector3.ZERO,Vector3(.43,.21,.31),INK,.94)
 	shape(Vector3(0,.28,0),Vector3(.56,.54,.36),tint,.7)
