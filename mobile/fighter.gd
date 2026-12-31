@@ -191,7 +191,9 @@ const TONES = ["995438","62382c","b57148","784230","cf895d","522f29",
 
 const BASE_LOOKS = 69984
 const DIGITS = [1,3,9,27,81]
-const LOOK_COUNT = BASE_LOOKS*243
+const TEXTURE_STEP = BASE_LOOKS*243
+const TEXTURES = ["Original","Straight","Wavy","Curly","Coily"]
+const LOOK_COUNT = TEXTURE_STEP*5
 
 static func adjustment(details: int, index: int) -> float:
 	return [0.,1.,-1.][(details/DIGITS[index])%3]
@@ -201,6 +203,39 @@ static func tone_index(value: int) -> int:
 
 static func with_tone(value: int, tone: int) -> int:
 	return (value/BASE_LOOKS)*BASE_LOOKS+value%23328-36*((value/36)%6)+36*(tone%6)+23328*(tone/6)
+
+# Bake the strand pattern at creation. Keep the original hairline and tied sections.
+func texture_hair(first: int, kind: int, cut: int, w: float, hair: Color):
+	if kind==0: return
+	var span: float = [0.,.0,.016,.013,.008][kind]
+	var freq: float = [0.,0.,32.,59.,99.][kind]
+	var volume: float = [0.,.89,1.,1.07,1.13][kind]
+	for i in range(first,points.size()):
+		var p := points[i]
+		var weight := smoothstep(.89,1.035,p.y)
+		var phase := (p.y-.9)*freq+4.*p.z
+		p.y = .89+(p.y-.89)*lerpf(1.,volume,weight)
+		p.x += span*weight*sin(phase)
+		p.z += span*weight*cos(phase)
+		var ridge := .5+.5*cos(121.*p.x+phase*.55)
+		shades[i] = shades[i].lightened(.09*ridge*weight)
+		points[i] = p
+	# Frontal strands follow the scalp. Shorter at the fade and braided roots.
+	var length := .075 if cut in [2,4,11] else .132
+	for i in range(-5,6):
+		var a := i*.244
+		var root := Vector3(w*sin(a),.921+.009*cos(3.*i),-.185*cos(a))
+		var rows := []
+		for j in 7:
+			var t := j/6.
+			var phase := t*freq*length+i*.75
+			var r := .025*(.58+.42*sin(t*PI))
+			var center := root+Vector3(0,length*t,.0)
+			center.x *= 1.-.42*t*t
+			center.z *= 1.-.44*t*t
+			center += Vector3(sin(phase),0,cos(phase))*span
+			rows.append([center,r,r,.15*(1.-t)])
+		contour(rows,hair.lightened(.035+.022*((i+5)%3)),4)
 
 func portrait(style: int, skin: Color, haircut: int, details: int):
 	var hair := Color("211927")
@@ -230,7 +265,9 @@ func portrait(style: int, skin: Color, haircut: int, details: int):
 		shape(Vector3(s*gap,.84,-.193),Vector3(.04,.039,.018),hair)
 		shape(Vector3(s*gap-.006,.848,-.203),Vector3(.01,.009,.004),Color.WHITE,1.,0.,4)
 		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.018 if female else .022,.043),hair,1.,s*(.115+.036*(style%3)))
+	var first := points.size()
 	crown(haircut,w,hair)
+	texture_hair(first,details/243,haircut,w,hair)
 
 var run_style := 0
 var physique := 0
