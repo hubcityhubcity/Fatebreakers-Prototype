@@ -502,3 +502,16 @@ Choose Trial > Start Practice. Ten standalone starts, next on demand. Snapshot t
 106 clean headless passes including touch at 1280/1560/1600, recovery, ten attempts and reset, skip, late press, exit and profile isolation. Compared 0.53 live start to 0.54 practice across 600 ticks for indicator, target and button plus 1260 scoring cases. Exact match. Provisional 29/13/5 accepted ticks (483/217/83 ms), 200/300/400 logical px/s central speeds, one lost lock per mistimed attempt. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, ZIP and v2/v3 signatures.
 
 Pending Galaxy practice screenshot and live comparison, graphics repeat and hair/clothing silhouette review. Next resume visual clipping checks and recovery animation.
+
+## Android 0.55 | 2026-12-31
+
+[Fatebreakers-0.55-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-fdbcb88f95a48191a5a0f0968e27038d_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-fdbcb88f95a48191a5a0f0968e27038d_ff42dff4b4d081919d9fd54f2d291234
+SHA256 66850874113bb220bc80ef8e93447ccb6612bb993f7baf69742f3250715a2b28
+27817677 bytes. Source through 2aaaa7605e2cd9076033f21df6b28d81274b1881. Separate trial55 debug installation. Keep prior app and transfer before racing.
+
+All six racers absorb touchdown, lean forward and recover over 5.8 s with planted feet and individual breathing phase. Replay derives age from the first recorded 400 m sample per lane. Clips starting after a crossing use the clip start. Live results continue breathing after the last recorded sample. No profile, replay schema, race scoring, timing or camera changes.
+
+107 headless passes. Full simulated race 61.6825 s, 4738 ticks. 36 reverse seeks matched all six live torso, scarf and limb transforms, exit restored results pose. Sampled both models, 12 styles, five textures, three heights and 71 finish times per combination. Local vertical separation of hair and scarf at least .0396 across 25560 samples. Other contacts still require review. Six pose CPU median 52.3 microseconds baseline vs 87.9 with recovery and history lookup in a headless synthetic benchmark. No phone FPS inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, ZIP and v2/v3 signatures.
+
+Next review in-motion clothing contacts and framing during the finish. Pending S21 FE graphics repeats, practice screenshot and live charge feedback.
