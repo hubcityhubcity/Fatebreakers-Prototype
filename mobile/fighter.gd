@@ -460,6 +460,29 @@ func climb_limb(joints: Array, distance: float, side: int, weight: float):
 
 # Visual exertion follows the recorded course and boost clock. No accumulated
 # animation state, so jumping backward in a replay restores the same pose.
+# Sample the landing from elapsed race ticks. Equal shin and thigh lengths
+# let the hips drop while the ankle stays directly above the planted sole.
+func finish_pose(seconds: float, ground: float):
+	var landing := smoothstep(0.,.23,seconds)*(1.-smoothstep(.23,.68,seconds))
+	var lean := smoothstep(0.,.58,seconds)
+	var tired := 1.-smoothstep(.85,5.8,seconds)
+	var breath := sin(2.45*seconds+2.2*(1.-exp(-seconds*1.7))+lane_phase)
+	var flex := landing*.38+lean*(.06+tired*(.16+.024*breath))
+	var fold := landing*.2+lean*(.045+.49*tired+(.016+.055*tired)*breath)
+	position.y = ground+.07+.86*cos(flex)
+	torso.rotation.x = -fold
+	for side in 2:
+		var joints = limbs[side]
+		joints[0].rotation.x = flex
+		joints[1].rotation.x = -2.*flex
+		joints[4].rotation.x = flex
+		# Counter the chest pitch to let the arms hang, then relax the elbows.
+		joints[2].rotation.x = fold-.24*landing-.09*lean
+		joints[2].rotation.z = (2*side-1)*(.12+.24*landing+.055*lean)
+		joints[3].rotation.x = .48*landing+lean*(.19+.13*tired+.035*breath)
+	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
+	scarf.rotation.x = .24+lean*(.64+.06*breath)+.17*landing
+
 func pose(d: float, reveal: float, recovery_weight := 0.):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
