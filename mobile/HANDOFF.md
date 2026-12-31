@@ -463,3 +463,16 @@ Shared portrait palette, 18 free tones including original six. Hair selection no
 97 headless checks passed including all swatches at three widths, touch and recovery, replay of new shade and 540 sweep positions. Supplemental tests covered FB4–10 transfers with full records including IDs above 65535, rejection at 69984 and tone arithmetic on every valid ID. Across 432 model/hair/tone combinations with one face per cut, torso geometry matched 0.50, 18 color arrays were distinct per model/cut and 144 legacy color arrays matched exactly. Headless median construction 3.098 ms original tones vs 3.000 ms new, no device inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, scripts, icon, archive integrity, alignment and v2/v3 signatures.
 
 Next independent facial controls. Texture selection still open. Pending real Galaxy palette, graphics and start timing feedback.
+
+## Android 0.52 | 2026-12-30
+
+[Fatebreakers-0.52-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-8ab5139bd970819191eb83f431bcbd2f_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-8ab5139bd970819191eb83f431bcbd2f_ff42dff4b4d081919d9fd54f2d291234
+SHA256 9a4cdcd2457e17a7186a17f89ee692a7e425d47e89082e51d7b51d77ecd9a206
+27809485 bytes. Source through 3dc9d9352eb8abdb997044c71351dc327d077d34. Separate trial52 debug install. Transfer before racing and keep old installation.
+
+Appearance > Face Details independently adjusts jaw width, cheek width, nose width, lip fullness and eye spacing. Three settings each, both models. Reset retains other choices. New adjustments use FB11 and clip v9. Defaults keep old IDs. No stat, camera or provisional 0.48 timing changes.
+
+100 clean headless passes on final layout including three widths, touch, reset, recovery, replay, timing and launch. Additional FB4–11 boundary transfers with full records passed. Tested 243 configurations on each of six faces per model (2916 total), distinct vertex hashes per preset, same vertex count and one torso surface, 12 unchanged defaults matched 0.51 exactly. Headless median construction 7.046 ms default and 6.451 ms adjusted under concurrent load, unequal samples, no device inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, ZIP integrity and v2/v3 signatures.
+
+Next independent hair texture options. Pending phone checks for facial proportions, clipping, graphics and charge difficulty. No real-device claim for this build.
