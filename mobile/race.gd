@@ -86,6 +86,7 @@ func profile_code():
 
 # Keep race checkpoint identity independent of cosmetic edits.
 func look_prefix(value: int) -> String:
+	if value>=23328: return "FB10-%05d-" % value
 	if value>=11664: return "FB9-%05d-" % value
 	if value>=5832: return "FB8-%05d-" % value
 	if value>=1944: return "FB7-%04d-" % value
@@ -103,12 +104,12 @@ func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
 	var incoming = appearance
-	if code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-","FB8-","FB9-"]:
+	if code.begins_with("FB10-") or code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-","FB8-","FB9-"]:
 		if code.length()<14 or code.length()>160: return false
 		var body = code.left(-5)
 		if code!=body+"-%04d" % (body.hash() % 10000): return false
-		incoming = int(body.substr(4,5 if code.left(4) in ["FB8-","FB9-"] else 4 if code.left(4) in ["FB6-","FB7-"] else 3))
-		if incoming<0 or incoming>=23328 or not body.begins_with(look_prefix(incoming)): return false
+		incoming = int(body.get_slice("-",1))
+		if incoming<0 or incoming>=69984 or not body.begins_with(look_prefix(incoming)): return false
 		code = body.substr(look_prefix(incoming).length())
 	var parts = code.split("-")
 	var records = {}
@@ -222,7 +223,7 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste a profile code (FB1–FB9)"
+	entry.placeholder_text = "Paste a profile code (FB1–FB10)"
 	entry.max_length = 160
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
@@ -267,7 +268,7 @@ func load_snapshot(path):
 	var flag = cfg.get_value("trial","awakened",false)
 	if typeof(flag)!=TYPE_BOOL: return false
 	var look = cfg.get_value("trial","appearance",appearance)
-	if typeof(look)==TYPE_INT and look>=0 and look<23328: appearance = look
+	if typeof(look)==TYPE_INT and look>=0 and look<69984: appearance = look
 	# Restore missing records from the atomic profile snapshot.
 	var records = unpack_records(cfg.get_value("trial","records",""))
 	splits.best.merge(records,false)
@@ -548,12 +549,48 @@ func apply_look(value: int):
 	add_child(player)
 	wearing = value
 
+var palette := GridContainer.new()
+var swatches := []
+# Display by shade, independent of the saved indices.
+const SHADE_ORDER = [6,7,5,1,3,8,0,9,2,10,4,11,12,13,14,15,16,17]
+
+func setup_palette():
+	wardrobe.add_child(palette)
+	palette.columns = 9
+	palette.set_anchors_preset(Control.PRESET_CENTER)
+	palette.offset_left = -596
+	palette.offset_top = 194
+	palette.add_theme_constant_override("h_separation",6)
+	palette.add_theme_constant_override("v_separation",6)
+	for tone in SHADE_ORDER:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(54,54)
+		b.focus_mode = Control.FOCUS_NONE
+		var chip := StyleBoxFlat.new()
+		chip.bg_color = Color(FighterRig.TONES[tone])
+		chip.set_corner_radius_all(12)
+		chip.set_border_width_all(2)
+		chip.border_color = Color("383345")
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			b.add_theme_stylebox_override(state,chip)
+		b.add_theme_color_override("font_color",Color.WHITE if chip.bg_color.get_luminance()<.54 else Color.BLACK)
+		b.add_theme_font_size_override("font_size",25)
+		b.pressed.connect(select_tone.bind(tone))
+		palette.add_child(b)
+		swatches.append(b)
+
+func select_tone(tone: int):
+	if not wardrobe.visible: return
+	draft = FighterRig.with_tone(draft,tone)
+	cycle_look(-1)
+
 func setup_wardrobe():
 	customize.text = "APPEARANCE"
 	customize.add_theme_font_size_override("font_size",25)
 	customize.pressed.connect(edit_look)
 	add_child(wardrobe)
 	wardrobe.layer = 5
+	setup_palette()
 	wardrobe.hide()
 	add_child(portrait_cam)
 	portrait_cam.fov = 34.
@@ -631,10 +668,11 @@ func cycle_look(index: int):
 		elif index==1:
 			# Preserve every legacy ID by storing six extra cuts above both models.
 			var cut := (FighterRig.hair_index(draft)+1)%HAIR.size()
-			draft = draft%11664-6*((draft/6)%6)+6*(cut%6)+11664*(cut/6)
-		elif index>=0:
-			var unit: int = [1,6,36][index]
-			draft += unit*(-5 if (draft/unit)%6==5 else 1)
+			draft = (draft/23328)*23328+draft%11664-6*((draft/6)%6)+6*(cut%6)+11664*(cut/6)
+		elif index==2:
+			draft = FighterRig.with_tone(draft,(FighterRig.tone_index(draft)+1)%FighterRig.TONES.size())
+		elif index==0:
+			draft += -5 if draft%6==5 else 1
 		if is_instance_valid(model): model.free()
 		model = FighterRig.new()
 		model.build(COLORS[0],0,draft)
@@ -644,7 +682,11 @@ func cycle_look(index: int):
 	model.rotation.y = [0.,.8,PI,-.8][angle_index]
 	look_buttons[0].text = "Face    %d / 6     ›" % (draft%6+1)
 	look_buttons[1].text = "Hair    %s     ›" % HAIR[FighterRig.hair_index(draft)]
-	look_buttons[2].text = "Skin tone    %d / 6     ›" % ((draft/36)%6+1)
+	var tone := FighterRig.tone_index(draft)
+	palette.visible = not show_stride
+	for i in swatches.size():
+		swatches[i].text = "✓" if SHADE_ORDER[i]==tone else ""
+	look_buttons[2].text = "Skin tone    %d / 18     ›" % (tone+1)
 	look_buttons[4].text = "Run style    %s     ›" % ["Balanced","Drive","Glide"][(draft/216)%3]
 	look_buttons[5].text = "Build    %s     ›" % ["Classic","Lean","Broad"][(draft/648)%3]
 	look_buttons[6].text = "Height    %s     ›" % ["Standard","Short","Tall"][(draft/1944)%3]
@@ -1820,7 +1862,7 @@ func save_clip(slot, samples = frames):
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(7 if appearance>=11664 else 6 if appearance>=5832 else 5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
+	file.store_32(8 if appearance>=23328 else 7 if appearance>=11664 else 6 if appearance>=5832 else 5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
 	file.store_32(appearance)
 	file.store_var(samples, false)
 	file.flush()
@@ -1834,9 +1876,9 @@ func load_clip(slot):
 	var file = FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
 	var version = file.get_32()
-	if version not in [1,2,3,4,5,6,7]: return []
+	if version not in [1,2,3,4,5,6,7,8]: return []
 	var identity = file.get_32() if version>=2 else 0
-	if identity<0 or identity>=(23328 if version==7 else 11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
+	if identity<0 or identity>=(69984 if version==8 else 23328 if version==7 else 11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
 	var offset = file.get_position()
 	var size = file.get_32()
 	if size != file.get_length()-offset-4: return []
