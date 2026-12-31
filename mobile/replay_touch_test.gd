@@ -30,6 +30,15 @@ func check():
 		await process_frame
 		assert(game.wardrobe.visible and game.portrait_cam.current)
 		var previous = game.appearance
+		assert(game.palette.visible and game.swatches.size()==18)
+		assert(game.palette.get_global_rect().position.x>=0 and game.palette.get_global_rect().end.y<=720)
+		for i in 18:
+			await tap(game.swatches[i].get_global_rect().get_center())
+			assert(game.FighterRig.tone_index(game.draft)==game.SHADE_ORDER[i])
+			assert(game.swatches[i].text=="✓" and game.profile_code()==original)
+		await tap(game.swatches[game.SHADE_ORDER.find(game.FighterRig.tone_index(previous))].get_global_rect().get_center())
+		assert(game.draft==previous)
+		print("PASS: direct palette and profile isolation at ",width)
 		var model_offset = 5832 if previous<5832 else 0
 		for b in game.look_buttons:
 			assert(b.get_global_rect().end.x<=width)
@@ -43,11 +52,14 @@ func check():
 		await process_frame
 		for index in [0,1,2,4,5,6,7]: await tap(game.look_buttons[index].get_global_rect().get_center())
 		if width==1600:
+			await tap(game.look_buttons[3].get_global_rect().get_center())
+			await tap(game.look_buttons[2].get_global_rect().get_center())
+			await tap(game.swatches[game.SHADE_ORDER.find(15)].get_global_rect().get_center())
 			for i in 6: await tap(game.look_buttons[1].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[4].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[5].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[6].get_global_rect().get_center())
-		var expected = (11664 if width==1600 else 0)+(previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)+model_offset
+		var expected = (58320 if width==1600 else 0)+(previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)+model_offset
 		assert(game.model.female==(model_offset>0))
 		assert(game.save_look.get_global_rect().end.y<=720 and game.model.physique==(expected/648)%3 and game.model.stature==(expected/1944)%3)
 		assert(game.model.run_style==(game.draft/216)%3 and game.show_stride)
@@ -239,6 +251,7 @@ func check():
 	assert(fresh.wearing==saved and fresh.appearance==saved)
 	fresh.open_selector()
 	fresh.edit_look()
+	fresh.cycle_look(2)
 	fresh.cycle_look(1)
 	fresh.cycle_look(4)
 	fresh.cycle_look(5)
@@ -247,7 +260,7 @@ func check():
 	fresh.close_look(true)
 	fresh.selector.hide()
 	var changed = fresh.appearance
-	assert(changed!=saved and changed>=11664 and saved>=11664)
+	assert(fresh.FighterRig.tone_index(changed)==16 and fresh.FighterRig.tone_index(saved)==15)
 	fresh.toggle_replay(false,false,true)
 	assert(fresh.wearing==saved and fresh.fighters[0].female and fresh.cursor==0 and fresh.fighters[0].run_style==1 and fresh.fighters[0].physique==1 and fresh.fighters[0].stature==1)
 	fresh.toggle_replay()
