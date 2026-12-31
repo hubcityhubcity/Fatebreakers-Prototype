@@ -489,3 +489,16 @@ Appearance > Texture cycles Original, Straight, Wavy, Curly and Coily independen
 103 headless passes including touch at three widths, replay, charge timing, recovery and profile. FB4–12 boundaries with full records passed. 720 mesh cases across both models, six face bases, twelve cuts and five settings. 144 Original vertex arrays matched 0.52. Each override adds 308 vertices at build time on the same single torso surface, peak 1134 to 1442. Median headless construction 2.662 vs 3.180 ms, no device inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, archive and v2/v3 signatures.
 
 Next check in-motion clipping, silhouette consistency and preview lighting. Pending S21 FE graphics repeats and human charge feedback. Keep provisional 0.48 tuning unchanged until tested. Future work includes exertion and recovery animation, identity preservation through transformations and full visual parity.
+
+## Android 0.54 | 2026-12-31
+
+[Fatebreakers-0.54-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-547a7ce5911081918f15c8bdb7192e7b_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-547a7ce5911081918f15c8bdb7192e7b_ff42dff4b4d081919d9fd54f2d291234
+SHA256 2c591057f429bd28e1d5fc851f0a6aa82196e7f6ae1673e34d8f92c0b2ca11cf
+27817677 bytes. Source through e149332e5f20416cecc1aec676f2a89eeafe6119. Separate trial54 debug install. Keep previous installation and transfer before racing.
+
+Choose Trial > Start Practice. Ten standalone starts, next on demand. Snapshot the tenth result before New Set or Exit. Focus loss or Back exits the session. No rewards, records or replay writes. Per-sweep hits, early/late offsets relative to center at 60 Hz, skips, final level and cumulative perfect launches. Practice omits race rendering load. No device latency or human difficulty inference.
+
+106 clean headless passes including touch at 1280/1560/1600, recovery, ten attempts and reset, skip, late press, exit and profile isolation. Compared 0.53 live start to 0.54 practice across 600 ticks for indicator, target and button plus 1260 scoring cases. Exact match. Provisional 29/13/5 accepted ticks (483/217/83 ms), 200/300/400 logical px/s central speeds, one lost lock per mistimed attempt. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, ZIP and v2/v3 signatures.
+
+Pending Galaxy practice screenshot and live comparison, graphics repeat and hair/clothing silhouette review. Next resume visual clipping checks and recovery animation.
