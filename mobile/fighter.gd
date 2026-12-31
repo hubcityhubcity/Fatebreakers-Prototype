@@ -135,6 +135,55 @@ func crown(style: int, w: float, hair: Color):
 				for j in 8:
 					curl(p+Vector3(.096*sin(j*.785),.038*cos(j*3.),.09*cos(j*.785)),.071,hair.lightened(.038*(j%3)))
 
+		6: # Straight jaw-length bob, open at the eyes.
+			for i in range(-5,6):
+				var a := i*.42
+				var v := Vector3(sin(a),0,cos(a))
+				contour([[v*.204+Vector3(0,.683+.007*absi(i),0),.059,.049,.1],
+					[v*.194+Vector3(0,.9,0),.068,.06,.08],
+					[v*.115+Vector3(0,1.023,0),.069,.082,0.]],hair.lightened(.023*((i+6)%4)),6)
+		7: # Side sweep with tapered layers.
+			for i in 8:
+				var z := -.17+i*.044
+				contour([[Vector3(.191,.877+.01*i,z),.019,.025,.1],
+					[Vector3(.122,1.005,z),.097,.046,.04],
+					[Vector3(-.044,1.063+.033*sin(i*.48),z+.018),.139,.041,0.]],hair.lightened(.027*(i%4)),6)
+		8: # Loose waves framing the cheekbones.
+			for i in range(-4,5):
+				var a := i*.53
+				var v := Vector3(sin(a),0,cos(a))
+				var bend := Vector3(v.z,0,-v.x)*.034
+				contour([[v*.232+Vector3(0,.691+.016*cos(i),0),.035,.032,.09],
+					[v*.205+bend+Vector3(0,.773,0),.074,.068,.06],
+					[v*.209-bend+Vector3(0,.893,0),.079,.076,.04],
+					[v*.135+Vector3(0,1.026,0),.081,.074,0.]],hair.lightened(.025*((i+4)%4)),7)
+		9: # Curly fringe with a high crown.
+			for i in 12:
+				var a := TAU*i/12.
+				var p := Vector3(.174*sin(a),.984+.021*sin(5.*i),.167*cos(a))
+				curl(p,.083,hair.lightened(.031*(i%4)))
+				curl(p*.76+Vector3(.012,.337,.014),.079,hair.lightened(.033*(i%3)))
+			curl(Vector3(0,1.09,0),.109,hair.lightened(.045))
+		10: # High tied ponytail swept behind the collar.
+			shape(Vector3(0,1.015,.158),Vector3(.149,.134,.14),PLATE)
+			for i in range(-2,3):
+				contour([[Vector3(i*.037,.711+.019*i,.382),.019,.023,.1],
+					[Vector3(i*.049,.928,.303),.046,.054,.05],
+					[Vector3(i*.032,1.056,.24),.05,.084,0.],
+					[Vector3(i*.016,1.077,.172),.034,.057,0.]],hair.lightened(.028*(i+2)),6)
+		11: # Twists gathered into a top knot.
+			for i in 10:
+				var a := TAU*i/10.
+				var v := Vector3(sin(a),0,cos(a))
+				contour([[v*.186+Vector3(0,.941,0),.034,.033,.12],
+					[v*.133+Vector3(0,1.014,.008),.053,.047,.05],
+					[Vector3(0,1.087,.04),.037,.032,0.]],hair.lightened(.036*(i%3)),5)
+				curl(v*.078+Vector3(0,1.141,.047),.069,hair.lightened(.032*(i%4)))
+			curl(Vector3(0,1.155,.047),.089,hair.lightened(.028))
+
+static func hair_index(value: int) -> int:
+	return (value/6)%6+6*(value/11664)
+
 func portrait(style: int, skin: Color, haircut: int):
 	var hair := Color("211927")
 	var w: float = [.187,.195,.175,.19,.18,.20][style]
@@ -170,11 +219,11 @@ func build(color, style := 0, appearance := -1):
 	tint = Color(color)
 	build_water(style)
 	var face := style if appearance<0 else appearance%6
-	var haircut := style if appearance<0 else (appearance/6)%6
+	var haircut := style if appearance<0 else hair_index(appearance)
 	var tone := style if appearance<0 else (appearance/36)%6
 	run_style = (maxi(appearance,0)/216)%3
 	physique = (maxi(appearance,0)/648)%3
-	female = appearance>=5832
+	female = appearance%11664>=5832
 	stature = (maxi(appearance,0)/1944)%3
 	rise = [0.,-.065,.065][stature]
 	var build_delta: float = [0.,-1.,1.][physique]
