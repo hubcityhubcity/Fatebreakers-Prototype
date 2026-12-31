@@ -86,6 +86,7 @@ func profile_code():
 
 # Keep race checkpoint identity independent of cosmetic edits.
 func look_prefix(value: int) -> String:
+	if value>=FighterRig.TEXTURE_STEP: return "FB12-%08d-" % value
 	if value>=FighterRig.BASE_LOOKS: return "FB11-%08d-" % value
 	if value>=23328: return "FB10-%05d-" % value
 	if value>=11664: return "FB9-%05d-" % value
@@ -105,7 +106,7 @@ func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
 	var incoming = appearance
-	if code.begins_with("FB11-") or code.begins_with("FB10-") or code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-","FB8-","FB9-"]:
+	if code.begins_with("FB12-") or code.begins_with("FB11-") or code.begins_with("FB10-") or code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-","FB8-","FB9-"]:
 		if code.length()<14 or code.length()>160: return false
 		var body = code.left(-5)
 		if code!=body+"-%04d" % (body.hash() % 10000): return false
@@ -224,7 +225,7 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste a profile code (FB1–FB11)"
+	entry.placeholder_text = "Paste a profile code (FB1–FB12)"
 	entry.max_length = 160
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
@@ -586,6 +587,14 @@ func select_tone(tone: int):
 	cycle_look(-1)
 
 # A separate page keeps the portrait and touch targets full size.
+var hair_row := HBoxContainer.new()
+var texture_button := Button.new()
+
+func cycle_texture():
+	if not wardrobe.visible or editing_face: return
+	draft = (draft+FighterRig.TEXTURE_STEP)%FighterRig.LOOK_COUNT
+	cycle_look(-1)
+
 var face_toggle := Button.new()
 var detail_buttons := []
 var editing_face := false
@@ -616,13 +625,14 @@ func toggle_details():
 func change_detail(i: int):
 	if not wardrobe.visible or not editing_face: return
 	if i==5:
-		draft %= FighterRig.BASE_LOOKS
+		draft = (draft/FighterRig.TEXTURE_STEP)*FighterRig.TEXTURE_STEP+draft%FighterRig.BASE_LOOKS
 	else:
 		var step: int = FighterRig.BASE_LOOKS*FighterRig.DIGITS[i]
 		draft += step*(-2 if (draft/step)%3==2 else 1)
 	cycle_look(-1)
 
 func refresh_details():
+	hair_row.visible = not editing_face
 	face_toggle.text = "‹  APPEARANCE" if editing_face else "FACE DETAILS  ›"
 	for i in look_buttons.size():
 		look_buttons[i].visible = not editing_face or i==3
@@ -670,7 +680,17 @@ func setup_wardrobe():
 		button.add_theme_font_size_override("font_size",24)
 		button.pressed.connect(cycle_look.bind(i))
 		look_buttons.append(button)
-		panel.add_child(button)
+		if i==1:
+			panel.add_child(hair_row)
+			hair_row.add_theme_constant_override("separation",8)
+			hair_row.add_child(button)
+			hair_row.add_child(texture_button)
+			for control in [button,texture_button]:
+				control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				control.add_theme_font_size_override("font_size",21)
+			texture_button.pressed.connect(cycle_texture)
+		else:
+			panel.add_child(button)
 	panel.move_child(look_buttons[7],1)
 	setup_details(panel)
 	var row := HBoxContainer.new()
@@ -737,7 +757,8 @@ func cycle_look(index: int):
 	if not show_stride: portrait_cam.position.y = 500.64+model.rise
 	model.rotation.y = [0.,.8,PI,-.8][angle_index]
 	look_buttons[0].text = "Face    %d / 6     ›" % (draft%6+1)
-	look_buttons[1].text = "Hair    %s     ›" % HAIR[FighterRig.hair_index(draft)]
+	texture_button.text = "Texture   %s   ›" % FighterRig.TEXTURES[draft/FighterRig.TEXTURE_STEP]
+	look_buttons[1].text = "Hair   %s   ›" % HAIR[FighterRig.hair_index(draft)]
 	var tone := FighterRig.tone_index(draft)
 	refresh_details()
 	palette.visible = not show_stride and not editing_face
@@ -1919,7 +1940,7 @@ func save_clip(slot, samples = frames):
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(9 if appearance>=FighterRig.BASE_LOOKS else 8 if appearance>=23328 else 7 if appearance>=11664 else 6 if appearance>=5832 else 5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
+	file.store_32(10 if appearance>=FighterRig.TEXTURE_STEP else 9 if appearance>=FighterRig.BASE_LOOKS else 8 if appearance>=23328 else 7 if appearance>=11664 else 6 if appearance>=5832 else 5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
 	file.store_32(appearance)
 	file.store_var(samples, false)
 	file.flush()
@@ -1933,9 +1954,9 @@ func load_clip(slot):
 	var file = FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
 	var version = file.get_32()
-	if version not in [1,2,3,4,5,6,7,8,9]: return []
+	if version not in [1,2,3,4,5,6,7,8,9,10]: return []
 	var identity = file.get_32() if version>=2 else 0
-	if identity<0 or identity>=(FighterRig.LOOK_COUNT if version==9 else 69984 if version==8 else 23328 if version==7 else 11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
+	if identity<0 or identity>=(FighterRig.LOOK_COUNT if version==10 else FighterRig.TEXTURE_STEP if version==9 else 69984 if version==8 else 23328 if version==7 else 11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
 	var offset = file.get_position()
 	var size = file.get_32()
 	if size != file.get_length()-offset-4: return []
