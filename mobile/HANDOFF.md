@@ -437,3 +437,16 @@ The single-body audit above is superseded by two selectable prototype meshes on 
 94 clean headless passes including 540 timing positions, touch at three widths, recovery, 216 climbing targets, joint parity and replay restoration. Additional FB4–FB8 full-record boundary round trips and invalid 11664 rejection passed. Separate fresh runs at looks 5831 and 11663 with taps at ticks 150/330/510 and Overdrive at 840 both finished first in 61.6825 seconds, same order, 4738 ticks and matching frame array hash 1923908355. Twelve warm headless builds per variant gave median 5.881 ms for 0.48 and 4.985/5.857 ms for 0.49 male/female. This measures construction only. Godot 4.8 stable, SDK 36, JDK 21. Verified APK signature v2/v3, alignment, ZIP integrity, ARM64, launcher, landscape, icon and game assets.
 
 Next compare motion and clothing fit from multiple angles on phone, run Graphics Test twice and measure third-lock success and recovery. Expand the shared hairstyle range and independent texture, complexion and facial controls per roadmap. Full outfit, awakening and rebirth visual parity remains open.
+
+## Android 0.50 | 2026-12-30
+
+[Fatebreakers-0.50-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-d2b6b7a6faa08191ac0334df5baad508_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-d2b6b7a6faa08191ac0334df5baad508_ff42dff4b4d081919d9fd54f2d291234
+SHA256 29be0641daf7dffb41b1327d11719c76957564a7345c74716ca082c32b8a6623
+27801293 bytes. Source through 6c01e6d33971f12a34e653f4af1030f69537a1c6. Separate trial50 debug install. Keep prior app and transfer before racing.
+
+Both prototype models share 12 free cuts. Added straight bob, side sweep, loose waves, curly fringe, high ponytail and twisted knot. New cuts use FB9 and replay v7. Kept old identity codes. No stat, camera or timing changes. Retain provisional 0.48 tuning until phone feedback.
+
+94 headless passes including new-cut touch save and replay, three layout widths, recovery and 540 sweep positions. Supplemental FB4–FB9 boundary transfers with full records passed including invalid upper bound rejection. Checked model and hair arithmetic for 23328 IDs. 144 model/face/cut combinations generated distinct cuts per face and model. All 72 legacy torso vertex arrays matched 0.49 exactly. Old/new peak torso vertices 1134/915, one surface each. Headless build medians 13.897/13.996 ms during parallel tests, construction only. Godot 4.8 stable, SDK 36, JDK21, verified v2/v3 signatures, archive, alignment, ARM64, launcher, landscape, icon and scripts.
+
+Pending Galaxy visual inspection especially ponytail/hood and fringe/eyes in motion, Graphics Test and charge feedback. Next expand independently selectable complexion range while preserving previous IDs. Independent facial features and texture choices still open.
