@@ -515,3 +515,16 @@ All six racers absorb touchdown, lean forward and recover over 5.8 s with plante
 107 headless passes. Full simulated race 61.6825 s, 4738 ticks. 36 reverse seeks matched all six live torso, scarf and limb transforms, exit restored results pose. Sampled both models, 12 styles, five textures, three heights and 71 finish times per combination. Local vertical separation of hair and scarf at least .0396 across 25560 samples. Other contacts still require review. Six pose CPU median 52.3 microseconds baseline vs 87.9 with recovery and history lookup in a headless synthetic benchmark. No phone FPS inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, ZIP and v2/v3 signatures.
 
 Next review in-motion clothing contacts and framing during the finish. Pending S21 FE graphics repeats, practice screenshot and live charge feedback.
+
+## Android 0.56 | 2026-12-31
+
+[Fatebreakers-0.56-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-36ee1661d08c8191a0a1cc5e35713ed0_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-36ee1661d08c8191a0a1cc5e35713ed0_ff42dff4b4d081919d9fd54f2d291234
+SHA256 b93972505e9970d6280d6612fcc6b8d7a6b1a26fdc8ca6701c1a2b768f8c2fad
+27821773 bytes. Source through 9ff2c7fb70c992398e05ea76ebd92e54b94aeb77. Separate trial56 debug installation. Keep prior app and transfer before racing. Clips stay in old installation.
+
+After a race choose Finish or Watch Finish then Landing. The camera arcs within the player's lane from two seconds before crossing (or earliest available frame) to three seconds after. The view tightens from 63 to 44 degrees. For short clips the pose clock continues on the last recorded positions. Tap to return early or wait for paused replay. Regular replay and Clean Loop lengths unchanged. No charge, profile, live camera or scoring changes.
+
+Godot 4.8 stable and matching template, Java 21, SDK 36. Final isolated run passed 110 headless checks including both models, 540 sweep ticks, loss, recovery, duplicates, practice and replay touches at 1280/1560/1600. An earlier test harness reused a populated save and failed its fresh-start precondition. Use separate fresh XDG_DATA_HOME directories for main, touch and recovery suites, sharing only within recovery. Simulated 61.4994 s race, 4889 ticks. All 301 reverse seeks matched camera and six torso transforms. Minimum camera clearance over projected deck slope 0.953. Nine 120-sample batches gave median headless replay CPU 154.9 vs 157.7 microseconds per sample for normal vs Landing. No device FPS inference. ARM64, launcher, landscape, icon, compiled assets, 16 KB alignment check, archive and v2/v3 signatures verified. Downloaded saved Library copy matched exported bytes exactly.
+
+Next review motion and clothing contacts. Pending Galaxy S21 FE Landing footage, first and repeat Graphics Test, ten-start practice summary and live feel. Keep provisional 0.48 timing pending human evidence.
