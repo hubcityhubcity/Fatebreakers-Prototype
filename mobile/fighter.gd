@@ -182,7 +182,18 @@ func crown(style: int, w: float, hair: Color):
 			curl(Vector3(0,1.155,.047),.089,hair.lightened(.028))
 
 static func hair_index(value: int) -> int:
-	return (value/6)%6+6*(value/11664)
+	return (value/6)%6+6*((value/11664)%2)
+
+# Low six entries retain the original palette and profile codes.
+const TONES = ["995438","62382c","b57148","784230","cf895d","522f29",
+	"321f21","44282a","885745","aa6348","bf8267","c69a75",
+	"d8a57e","dfa896","e6b68f","efc3ac","f2d2bb","f7dfd4"]
+
+static func tone_index(value: int) -> int:
+	return (value/36)%6+6*(value/23328)
+
+static func with_tone(value: int, tone: int) -> int:
+	return value%23328-36*((value/36)%6)+36*(tone%6)+23328*(tone/6)
 
 func portrait(style: int, skin: Color, haircut: int):
 	var hair := Color("211927")
@@ -220,14 +231,14 @@ func build(color, style := 0, appearance := -1):
 	build_water(style)
 	var face := style if appearance<0 else appearance%6
 	var haircut := style if appearance<0 else hair_index(appearance)
-	var tone := style if appearance<0 else (appearance/36)%6
+	var tone := style if appearance<0 else tone_index(appearance)
 	run_style = (maxi(appearance,0)/216)%3
 	physique = (maxi(appearance,0)/648)%3
 	female = appearance%11664>=5832
 	stature = (maxi(appearance,0)/1944)%3
 	rise = [0.,-.065,.065][stature]
 	var build_delta: float = [0.,-1.,1.][physique]
-	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][tone])
+	var skin := Color(TONES[tone])
 	var canvas := Color("efe3c8")
 	fabric.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fabric.vertex_color_use_as_albedo = true
