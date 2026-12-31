@@ -30,6 +30,11 @@ func check():
 		await process_frame
 		assert(game.wardrobe.visible and game.portrait_cam.current)
 		var previous = game.appearance
+		for n in 5:
+			await tap(game.texture_button.get_global_rect().get_center())
+			assert(game.draft==previous+((n+1)%5)*game.FighterRig.TEXTURE_STEP)
+			assert(game.texture_button.get_global_rect().end.x<=width and game.profile_code()==original)
+		print("PASS: hair texture cycle and profile isolation at ",width)
 		await tap(game.face_toggle.get_global_rect().get_center())
 		await process_frame
 		assert(game.editing_face and not game.palette.visible and game.save_look.get_global_rect().end.y<=720)
@@ -65,6 +70,7 @@ func check():
 		await process_frame
 		for index in [0,1,2,4,5,6,7]: await tap(game.look_buttons[index].get_global_rect().get_center())
 		if width==1600:
+			for n in 4: await tap(game.texture_button.get_global_rect().get_center())
 			await tap(game.face_toggle.get_global_rect().get_center())
 			await process_frame
 			for i in 5: await tap(game.detail_buttons[i].get_global_rect().get_center())
@@ -77,7 +83,7 @@ func check():
 		if width==1600: await tap(game.look_buttons[4].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[5].get_global_rect().get_center())
 		if width==1600: await tap(game.look_buttons[6].get_global_rect().get_center())
-		var expected = (121*69984+58320 if width==1600 else 0)+(previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)+model_offset
+		var expected = (4*game.FighterRig.TEXTURE_STEP+121*69984+58320 if width==1600 else 0)+(previous+(475 if width==1600 else 259))%648+(2 if width==1560 else 1)*(648+1944)+model_offset
 		assert(game.model.female==(model_offset>0))
 		assert(game.save_look.get_global_rect().end.y<=720 and game.model.physique==(expected/648)%3 and game.model.stature==(expected/1944)%3)
 		assert(game.model.run_style==(game.draft/216)%3 and game.show_stride)
@@ -270,8 +276,12 @@ func check():
 	fresh.open_selector()
 	fresh.edit_look()
 	fresh.toggle_details()
+	fresh.change_detail(5)
+	assert(fresh.draft/fresh.FighterRig.TEXTURE_STEP==4)
 	fresh.change_detail(0)
 	fresh.toggle_details()
+	fresh.cycle_texture()
+	fresh.cycle_texture()
 	fresh.cycle_look(2)
 	fresh.cycle_look(1)
 	fresh.cycle_look(4)
@@ -281,7 +291,7 @@ func check():
 	fresh.close_look(true)
 	fresh.selector.hide()
 	var changed = fresh.appearance
-	assert(changed/69984==122 and saved/69984==121)
+	assert(changed/69984==244 and saved/69984==1093)
 	assert(fresh.FighterRig.tone_index(changed)==16 and fresh.FighterRig.tone_index(saved)==15)
 	fresh.toggle_replay(false,false,true)
 	assert(fresh.wearing==saved and fresh.fighters[0].female and fresh.cursor==0 and fresh.fighters[0].run_style==1 and fresh.fighters[0].physique==1 and fresh.fighters[0].stature==1)
