@@ -26,6 +26,30 @@ func check():
 		var original = game.profile_code()
 		var clips = game.frames.duplicate(true)
 		await tap(game.course.get_global_rect().get_center())
+		await tap(game.practice_button.get_global_rect().get_center())
+		await process_frame
+		assert(game.drill.visible and game.drill_ticks==600 and game.drill_tap.disabled)
+		assert(game.drill_exit.get_global_rect().position.y>=0 and game.graphics_button.get_global_rect().end.x<=width)
+		for n in (10 if width==1560 else 2):
+			for tick in 600:
+				if tick in [150,330,510] and n!=1 or n==1 and tick in [150,300,510]:
+					await tap(game.drill_tap.get_global_rect().get_center())
+					assert(game.drill_tap.disabled)
+					if tick==300: assert(game.drill_locks==0 and "early" in game.drill_rows[1].text)
+				game.advance(1./60)
+			assert(game.drill_ticks==0 and game.drill_count==n+1)
+			assert(game.drill_perfect==n+1-int(n>=1))
+			assert(game.drill_locks==(4 if n==1 else 7))
+			await tap(game.drill_next.get_global_rect().get_center())
+		if width==1560: assert(game.drill_count==0 and game.drill_hits==[0,0,0])
+		for tick in 600:
+			if tick==525: await tap(game.drill_tap.get_global_rect().get_center())
+			game.advance(1./60)
+		assert("Skipped" in game.drill_rows[0].text and "late" in game.drill_rows[2].text)
+		if width==1280: await tap(game.drill_exit.get_global_rect().get_center())
+		else: game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		assert(not game.drill.visible and game.selector.visible and game.profile_code()==original and game.frames==clips and not game.running)
+		print("PASS: practice touch, ten-second duration, loss, recovery, exit and isolation at ",width)
 		await tap(game.customize.get_global_rect().get_center())
 		await process_frame
 		assert(game.wardrobe.visible and game.portrait_cam.current)
