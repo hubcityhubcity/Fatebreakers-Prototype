@@ -821,9 +821,10 @@ func setup_selector(hud):
 	var row = HBoxContainer.new()
 	panel.add_child(row)
 	row.add_theme_constant_override("separation",16)
-	for b in [dismiss,customize,graphics_button]:
+	for b in [dismiss,customize,practice_button,graphics_button]:
 		row.add_child(b)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	setup_drill()
 	graphics_button.text = "GRAPHICS TEST"
 	graphics_button.add_theme_font_size_override("font_size",25)
 	graphics_button.pressed.connect(start_graphics)
@@ -1256,6 +1257,7 @@ func point(d):
 	return Vector3(0,clampf(d-100,0,100)*FighterRig.SLOPE+maxf(0,d-300)*0.35,-d)
 
 func _ready():
+	drill.hide()
 	awakened = not test and FileAccess.file_exists("user://limit.save")
 	add_child(camera)
 	for s in 4:
@@ -2300,7 +2302,7 @@ var rail := ColorRect.new()
 var needle := ColorRect.new()
 
 func launch_level() -> int:
-	return (locks&1)+((locks>>1)&1)+((locks>>2)&1)
+	return count_locks(locks)
 
 func sweep_time() -> float:
 	return 9.-float(start_ticks)/Engine.physics_ticks_per_second
@@ -2412,17 +2414,164 @@ func setup_launch(hud):
 	needle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rail.hide()
 
+# Practice uses the race's fixed clock, indicator and lock rules. Its state is local.
+var practice_button := Button.new()
+var drill := ColorRect.new()
+var drill_rail: ColorRect
+var drill_tap: Button
+var drill_next := Button.new()
+var drill_exit := Button.new()
+var drill_header := Label.new()
+var drill_status := Label.new()
+var drill_stats := Label.new()
+var drill_rows := []
+var drill_ticks := 0
+var drill_locks := 0
+var drill_attempts := 0
+var drill_count := 0
+var drill_perfect := 0
+var drill_hits := [0,0,0]
+
+func setup_drill():
+	practice_button.text = "START PRACTICE"
+	practice_button.add_theme_font_size_override("font_size",24)
+	practice_button.pressed.connect(open_drill)
+	selector.add_child(drill)
+	drill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drill.color = Color("100c21")
+	drill.hide()
+	drill_rail = rail.duplicate(0)
+	drill_tap = lock_button.duplicate(0)
+	drill.add_child(drill_rail)
+	drill.add_child(drill_tap)
+	drill_tap.pressed.connect(drill_press)
+	for b in [drill_next,drill_exit]:
+		drill.add_child(b)
+		b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		b.offset_left = -440
+		b.offset_right = -56
+		b.offset_top = -150
+		b.offset_bottom = -50
+		b.add_theme_font_size_override("font_size",26)
+	drill_next.pressed.connect(begin_drill)
+	drill_exit.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	drill_exit.offset_left = -252
+	drill_exit.offset_right = -56
+	drill_exit.offset_top = 38
+	drill_exit.offset_bottom = 112
+	drill_exit.text = "EXIT"
+	drill_exit.pressed.connect(exit_drill)
+	for i in 3:
+		var card := Label.new()
+		drill.add_child(card)
+		card.set_anchors_preset(Control.PRESET_CENTER)
+		card.offset_left = -536+360*i
+		card.offset_right = card.offset_left+352
+		card.offset_top = -167
+		card.offset_bottom = 14
+		card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		card.add_theme_font_size_override("font_size",28)
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("251e42")
+		box.set_corner_radius_all(18)
+		card.add_theme_stylebox_override("normal",box)
+		drill_rows.append(card)
+	for label in [drill_header,drill_status,drill_stats]:
+		drill.add_child(label)
+		label.position = Vector2(58,45)
+		label.add_theme_font_size_override("font_size",26)
+	drill_header.add_theme_font_size_override("font_size",34)
+	drill_header.modulate = Color("c9afff")
+	drill_stats.position.y = 119
+	drill_status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	drill_status.offset_left = 56
+	drill_status.offset_right = 785
+	drill_status.offset_top = -152
+	drill_status.offset_bottom = -48
+	drill_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+func open_drill():
+	if running or cursor>=0 or not selector.visible or wardrobe.visible: return
+	drill.show()
+	get_tree().quit_on_go_back = false
+	drill_count = 10
+	begin_drill()
+
+func exit_drill():
+	drill_ticks = 0
+	drill.hide()
+	get_tree().quit_on_go_back = true
+
+func begin_drill():
+	if not drill.visible or drill_ticks>0: return
+	if drill_count==10:
+		drill_count = 0
+		drill_perfect = 0
+		drill_hits.fill(0)
+	drill_locks = 0
+	drill_attempts = 0
+	drill_ticks = START_SECONDS*Engine.physics_ticks_per_second
+	drill_header.text = "START PRACTICE     /     %02d OF 10" % (drill_count+1)
+	drill_stats.text = "One tap per sweep. A miss costs one lock. Skipping keeps your locks."
+	for i in 3:
+		drill_rows[i].text = "SWEEP %d\n—" % (i+1)
+		drill_rows[i].modulate = Color("c9bfea")
+	drill_next.hide()
+	drill_rail.show()
+	drill_tap.show()
+	refresh_drill()
+
+func drill_press():
+	var hz := Engine.physics_ticks_per_second
+	var t := 9.-float(drill_ticks)/hz
+	if drill_ticks<=0 or t<0.: return
+	var slot := floori(t/3.)
+	var bit := 1<<slot
+	if drill_attempts&bit: return
+	drill_attempts |= bit
+	var hit := in_target(slot,t/3.-slot)
+	drill_locks = score_lock(drill_locks,bit,hit)
+	if hit: drill_hits[slot] += 1
+	var ms := roundi(1000.*(t-3.*slot-1.5))
+	var timing := "Centered" if ms==0 else "%d ms %s" % [absi(ms),"early" if ms<0 else "late"]
+	drill_rows[slot].text = "SWEEP %d\n%s\n%s" % [slot+1,"LOCKED" if hit else "MISSED",timing]
+	drill_rows[slot].modulate = Color("62ffd3" if hit else "ff899a")
+	refresh_drill()
+
+func refresh_drill():
+	var hz := Engine.physics_ticks_per_second
+	var level := count_locks(drill_locks)
+	for i in 3:
+		if drill_ticks==(6-i*3)*hz and not drill_attempts&(1<<i):
+			drill_rows[i].text = "SWEEP %d\nSkipped" % (i+1)
+	if drill_ticks>0:
+		draw_sweep(9.-float(drill_ticks)/hz,drill_attempts,drill_locks,drill_rail.get_child(0),drill_rail.get_child(1),drill_tap)
+		drill_status.text = "%d / 3 locked     •     %.1f s left\nPractice only    /    No rewards or records" % [level,float(drill_ticks)/hz]
+		return
+	drill_count += 1
+	if level==3: drill_perfect += 1
+	drill_rail.hide()
+	drill_tap.hide()
+	drill_next.text = "NEW SET" if drill_count==10 else "NEXT START"
+	drill_next.show()
+	drill_stats.text = "Hits by sweep     1   %d/%d          2   %d/%d          3   %d/%d" % [drill_hits[0],drill_count,drill_hits[1],drill_count,drill_hits[2],drill_count]
+	drill_status.text = "Launch level %d     •     Level 3 starts   %d / %d\nTiming uses game ticks at %d Hz" % [level,drill_perfect,drill_count,hz]
+
+func count_locks(mask: int) -> int:
+	return (mask&1)+((mask>>1)&1)+((mask>>2)&1)
+
+func score_lock(mask: int, bit: int, hit: bool) -> int:
+	if hit: return mask|bit
+	return mask & ~(2 if mask&2 else 1)
+
 func lock_start():
 	if not running or pause_screen.visible or start_ticks<=0 or sweep_time()<0.: return
 	var slot := floori(sweep_time()/3.)
 	var bit := 1<<slot
 	if attempts&bit: return
 	attempts |= bit
-	if in_target(slot,sweep_time()/3.-slot):
-		locks |= bit
-	elif locks:
-		# Remove only the most recent earned lock. Keep this attempt spent.
-		locks &= ~(2 if locks&2 else 1)
+	locks = score_lock(locks,bit,in_target(slot,sweep_time()/3.-slot))
 	render_race()
 	show_launch()
 
@@ -2430,22 +2579,29 @@ func show_launch():
 	var t := sweep_time()
 	var slot := maxi(0,floori(t/3.))
 	var bit := 1<<slot
-	var phase := maxf(0.,t/3.-slot)
-	var half_width: float = TARGET_HALF[slot]*CENTER_SPEED[slot]
-	zone.position.x = 600*(.5-half_width)
-	zone.size = Vector2(1200*half_width,30)
-	var hit := in_target(slot,phase)
+	var late := draw_sweep(t,attempts,locks,zone,needle,lock_button)
 	var spent := (attempts&bit)!=0
-	var late: bool = phase>.5+TARGET_HALF[slot]+.000001
-	needle.position.x = indicator(slot,phase)*600.-5.
-	needle.color = Color("ffda72") if hit else Color.WHITE
-	lock_button.disabled = t<0. or spent
-	lock_button.text = "GET READY" if t<0. else ("TAP NOW" if hit else "LOCK CHARGE")
-	if late: lock_button.text = "WAIT"
-	if spent: lock_button.text = "LOCKED" if locks&bit else "MISSED"
 	for i in 3:
 		lights[i].color = Color("62ffd3") if locks&(1<<i) else Color("ff5369") if i<slot or (i==slot and (spent or late)) else Color("554976")
 	coach.text = "One tap per sweep. Miss costs 1 lock.\n%d / 3 locked    •    Launch in %.1f s" % [launch_level(),maxf(.1,9.-t)]
+
+func draw_sweep(t: float, taken: int, mask: int, target: ColorRect, marker: ColorRect, button: Button) -> bool:
+	var slot := maxi(0,floori(t/3.))
+	var bit := 1<<slot
+	var phase := maxf(0.,t/3.-slot)
+	var half_width: float = TARGET_HALF[slot]*CENTER_SPEED[slot]
+	target.position.x = 600*(.5-half_width)
+	target.size = Vector2(1200*half_width,30)
+	var hit := in_target(slot,phase)
+	var spent := (taken&bit)!=0
+	var late: bool = phase>.5+TARGET_HALF[slot]+.000001
+	marker.position.x = indicator(slot,phase)*600.-5.
+	marker.color = Color("ffda72") if hit else Color.WHITE
+	button.disabled = t<0. or spent
+	button.text = "GET READY" if t<0. else ("TAP NOW" if hit else "LOCK CHARGE")
+	if late: button.text = "WAIT"
+	if spent: button.text = "LOCKED" if mask&bit else "MISSED"
+	return late
 
 func setup_start(hud):
 	setup_launch(hud)
@@ -2628,6 +2784,9 @@ func resume_trial():
 func _notification(what):
 	if what not in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_GO_BACK_REQUEST]: return
 	if not is_node_ready(): return
+	if drill.visible:
+		exit_drill()
+		return
 	if wardrobe.visible:
 		if what==NOTIFICATION_WM_GO_BACK_REQUEST: close_look(false)
 		return
@@ -2952,6 +3111,11 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 
 # Store Overdrive and closing stretch separately. Playback never touches simulation or saves.
 func advance(dt):
+	if drill.visible:
+		if drill_ticks>0:
+			drill_ticks -= 1
+			refresh_drill()
+		return
 	if wardrobe.visible: return
 	if measuring or pause_screen.visible: return
 	if cursor >= 0:
