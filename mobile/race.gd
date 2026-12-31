@@ -86,6 +86,7 @@ func profile_code():
 
 # Keep race checkpoint identity independent of cosmetic edits.
 func look_prefix(value: int) -> String:
+	if value>=5832: return "FB8-%05d-" % value
 	if value>=1944: return "FB7-%04d-" % value
 	if value>=648: return "FB6-%04d-" % value
 	return "%s-%03d-" % ["FB4" if value<216 else "FB5",value]
@@ -101,12 +102,12 @@ func import_code(raw):
 	if running or cursor >= 0 or not empty_profile(): return false
 	var code = raw.strip_edges().to_upper()
 	var incoming = appearance
-	if code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-"]:
-		if code.length()<14 or code.length()>144: return false
+	if code.begins_with("FB4-") or code.begins_with("FB5-") or code.left(4) in ["FB6-","FB7-","FB8-"]:
+		if code.length()<14 or code.length()>160: return false
 		var body = code.left(-5)
 		if code!=body+"-%04d" % (body.hash() % 10000): return false
-		incoming = int(body.substr(4,4 if code.left(4) in ["FB6-","FB7-"] else 3))
-		if incoming<0 or incoming>=5832 or not body.begins_with(look_prefix(incoming)): return false
+		incoming = int(body.substr(4,5 if code.begins_with("FB8-") else 4 if code.left(4) in ["FB6-","FB7-"] else 3))
+		if incoming<0 or incoming>=11664 or not body.begins_with(look_prefix(incoming)): return false
 		code = body.substr(look_prefix(incoming).length())
 	var parts = code.split("-")
 	var records = {}
@@ -220,8 +221,8 @@ func setup_profile(hud):
 	panel.add_child(notice)
 	notice.add_theme_font_size_override("font_size",24)
 	panel.add_child(entry)
-	entry.placeholder_text = "Paste a profile code (FB1–FB7)"
-	entry.max_length = 144
+	entry.placeholder_text = "Paste a profile code (FB1–FB8)"
+	entry.max_length = 160
 	entry.custom_minimum_size.y = 80
 	entry.add_theme_font_size_override("font_size",30)
 	var row = HBoxContainer.new()
@@ -265,7 +266,7 @@ func load_snapshot(path):
 	var flag = cfg.get_value("trial","awakened",false)
 	if typeof(flag)!=TYPE_BOOL: return false
 	var look = cfg.get_value("trial","appearance",appearance)
-	if typeof(look)==TYPE_INT and look>=0 and look<5832: appearance = look
+	if typeof(look)==TYPE_INT and look>=0 and look<11664: appearance = look
 	# Restore missing records from the atomic profile snapshot.
 	var records = unpack_records(cfg.get_value("trial","records",""))
 	splits.best.merge(records,false)
@@ -564,19 +565,20 @@ func setup_wardrobe():
 	panel.offset_right = 530
 	panel.offset_top = -316
 	panel.offset_bottom = 316
-	panel.add_theme_constant_override("separation",10)
+	panel.add_theme_constant_override("separation",7)
 	var heading := Label.new()
 	heading.text = "YOUR RACER\nCosmetic only   •   Stats unchanged"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size",24)
 	panel.add_child(heading)
-	for i in 7:
+	for i in 8:
 		var button := Button.new()
-		button.custom_minimum_size.y = 58
+		button.custom_minimum_size.y = 54
 		button.add_theme_font_size_override("font_size",24)
 		button.pressed.connect(cycle_look.bind(i))
 		look_buttons.append(button)
 		panel.add_child(button)
+	panel.move_child(look_buttons[7],1)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",16)
 	panel.add_child(row)
@@ -616,8 +618,10 @@ func cycle_look(index: int):
 	else:
 		show_stride = index>=4
 		portrait_cam.position = Vector3(-1.18,500.12,-4.55) if show_stride else Vector3(-.62,500.64,-2.15)
-		if index==6:
-			draft = (draft+1944)%5832
+		if index==7:
+			draft = (draft+5832)%11664
+		elif index==6:
+			draft = (draft/5832)*5832+(draft+1944)%5832
 		elif index==5:
 			draft = (draft/1944)*1944+(draft+648)%1944
 		elif index==4:
@@ -637,7 +641,8 @@ func cycle_look(index: int):
 	look_buttons[2].text = "Skin tone    %d / 6     ›" % ((draft/36)%6+1)
 	look_buttons[4].text = "Run style    %s     ›" % ["Balanced","Drive","Glide"][(draft/216)%3]
 	look_buttons[5].text = "Build    %s     ›" % ["Classic","Lean","Broad"][(draft/648)%3]
-	look_buttons[6].text = "Height    %s     ›" % ["Standard","Short","Tall"][draft/1944]
+	look_buttons[6].text = "Height    %s     ›" % ["Standard","Short","Tall"][(draft/1944)%3]
+	look_buttons[7].text = "Model    %s     ›" % ("Female" if draft>=5832 else "Male")
 	if show_stride: preview_stride(0.)
 	look_buttons[3].text = "Rotate    •    " + ["Front","Left","Back","Right"][angle_index]
 
@@ -1809,7 +1814,7 @@ func save_clip(slot, samples = frames):
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
+	file.store_32(6 if appearance>=5832 else 5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
 	file.store_32(appearance)
 	file.store_var(samples, false)
 	file.flush()
@@ -1823,9 +1828,9 @@ func load_clip(slot):
 	var file = FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
 	var version = file.get_32()
-	if version not in [1,2,3,4,5]: return []
+	if version not in [1,2,3,4,5,6]: return []
 	var identity = file.get_32() if version>=2 else 0
-	if identity<0 or identity>=(5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
+	if identity<0 or identity>=(11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
 	var offset = file.get_position()
 	var size = file.get_32()
 	if size != file.get_length()-offset-4: return []
@@ -2869,8 +2874,9 @@ func _physics_process(dt):
 
 func check_heights():
 	var base_top := 0.
-	for index in 3:
-		apply_look(index*1944)
+	for slot in 6:
+		var index := slot%3
+		apply_look(slot*1944)
 		var f = fighters[0]
 		var top = f.torso.get_child(0).mesh.get_aabb().end.y
 		if index==0: base_top=top
@@ -2890,7 +2896,7 @@ func check_heights():
 				assert(f.limbs[1-side][4].to_global(Vector3(0,-.07,0)).distance_to(sole)<.001)
 	apply_look(0)
 	render_race()
-	print("PASS: three heights and 108 palm/sole targets")
+	print("PASS: both models, three heights and 216 palm/sole targets")
 
 func check_effort():
 	var f = fighters[0]
