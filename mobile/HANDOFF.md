@@ -424,3 +424,16 @@ SHA256 aee4ae4c412c61a3596906cd3c2a21b8fa0d8aaaa9ebf260b95a9e50e0d4f934
 William found 0.47 still too easy. Provisional 10-second start retains one ready second and three 3-second sweeps. Centers 2.5/5.5/8.5 s. At 60 Hz the actual accepted tick counts dropped from 37/25/17 to 29/13/5 (483/217/83 ms). Middle rail speeds 200/300/400 logical pixels per second with slower outer travel. First press consumes the opportunity. Early or late costs one earned lock down to zero, skipping keeps banked locks. Remaining sweeps still count. No added hidden path or player hint. Eligibility is not implemented. Fixed full camera blend rounding for exact pause restore.
 
 94 clean headless passes including all 540 positions, touch at three widths, early/late loss, duplicate rejection, interrupted charge and replay. Two-second launch distances remain 12/13.44/14.88/16.32 m. Supplemental reload after second miss recovered to one on third. Ten warm 600-tick HUD batches showed median 7.13 vs 6.86 microseconds per update with overlapping ranges. No device inference. Godot 4.8 stable, SDK36, JDK21. Verified signatures v2/v3, alignment, archive, ARM64, launcher, landscape, icon and assets. Pending Galaxy tap feel and missed lock feedback. Next follow character roadmap above.
+
+## Android 0.49 | 2026-12-30
+
+[Fatebreakers-0.49-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-4316ce14f13881918305184b4ba626f8_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-4316ce14f13881918305184b4ba626f8_ff42dff4b4d081919d9fd54f2d291234
+SHA256 b9a1ca244761f2896aada7cd8081e11abae5626d94e9872698e34382376787c8
+27797197 bytes. Separate trial49 with temporary debug key. Keep the old app and import its transfer code before the first race. Source through 1c787e4c5d0102abe63f5e38faf441c50613cb53.
+
+The single-body audit above is superseded by two selectable prototype meshes on the shared rig. Male retains legacy geometry. Female varies jaw, brow, jacket contour and limb tailoring at the same geometry budget. Both have the same six hairstyles, six face presets, six tones, three builds, three heights and three strides. FB8 and clip v6 preserve new identities. Older codes and clips retain the original model. No changes to launch, race stats or camera. Keep the 0.48 timing provisional pending phone feedback.
+
+94 clean headless passes including 540 timing positions, touch at three widths, recovery, 216 climbing targets, joint parity and replay restoration. Additional FB4–FB8 full-record boundary round trips and invalid 11664 rejection passed. Separate fresh runs at looks 5831 and 11663 with taps at ticks 150/330/510 and Overdrive at 840 both finished first in 61.6825 seconds, same order, 4738 ticks and matching frame array hash 1923908355. Twelve warm headless builds per variant gave median 5.881 ms for 0.48 and 4.985/5.857 ms for 0.49 male/female. This measures construction only. Godot 4.8 stable, SDK 36, JDK 21. Verified APK signature v2/v3, alignment, ZIP integrity, ARM64, launcher, landscape, icon and game assets.
+
+Next compare motion and clothing fit from multiple angles on phone, run Graphics Test twice and measure third-lock success and recovery. Expand the shared hairstyle range and independent texture, complexion and facial controls per roadmap. Full outfit, awakening and rebirth visual parity remains open.
