@@ -158,6 +158,34 @@ func check():
 		await tap(exit_pos)
 		assert(game.cursor==-1 and not game.clean_view.visible)
 		print("PASS: clean preview loop and touch return at ",width)
+		assert(not game.landing_button.visible)
+		for tick in 141:
+			var d = minf(400.,380.+tick/6.)
+			game.frames.append([[d,d,d,d,d,d],0.,"TEST",0])
+		var saved = game.frames.duplicate(true)
+		game.toggle_replay()
+		await process_frame
+		assert(game.landing_button.visible)
+		var play = game.landing_button.get_global_rect().get_center()
+		await tap(play)
+		assert(game.landing_mode and not game.landing_button.visible)
+		for tick in 301:
+			assert(game.cursor-1+game.landing_tail==tick)
+			var eye = game.camera.position
+			assert(eye.y-game.point(-eye.z).y>.75)
+			for fighter in game.fighters:
+				assert(fighter.position.is_finite())
+			for y in [-.9,1.25]:
+				assert(game.camera.is_position_in_frustum(game.fighters[0].position+Vector3.UP*y))
+			game.advance(1./60)
+		assert(game.frozen and not game.landing_mode and game.landing_tail==0)
+		await tap(play)
+		await tap(exit_pos)
+		assert(game.frozen and game.replay.visible and game.frames==saved)
+		game.toggle_replay()
+		game.frames.clear()
+		assert(game.profile_code()==original)
+		print("PASS: landing framing, recovery extension and return at ",width)
 		game.finishes = 39
 		await tap(game.course.get_global_rect().get_center())
 		await process_frame
