@@ -476,3 +476,16 @@ Appearance > Face Details independently adjusts jaw width, cheek width, nose wid
 100 clean headless passes on final layout including three widths, touch, reset, recovery, replay, timing and launch. Additional FB4–11 boundary transfers with full records passed. Tested 243 configurations on each of six faces per model (2916 total), distinct vertex hashes per preset, same vertex count and one torso surface, 12 unchanged defaults matched 0.51 exactly. Headless median construction 7.046 ms default and 6.451 ms adjusted under concurrent load, unequal samples, no device inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, ZIP integrity and v2/v3 signatures.
 
 Next independent hair texture options. Pending phone checks for facial proportions, clipping, graphics and charge difficulty. No real-device claim for this build.
+
+## Android 0.53 | 2026-12-30
+
+[Fatebreakers-0.53-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-3d367895fd848191964f461f03c6f930_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-3d367895fd848191964f461f03c6f930_ff42dff4b4d081919d9fd54f2d291234
+SHA256 9d432dca9c6a27eea72071ec5a31b9ebed9b21823a0b4445d50f9df78723d008
+27809485 bytes. Source through c6eb7d662d16bab9f66ae60f431434d3c89335de. Separate trial53 debug installation. Keep prior app and transfer before racing.
+
+Appearance > Texture cycles Original, Straight, Wavy, Curly and Coily independently of all 12 cuts on both models. Prototype changes to strand geometry, volume and baked highlights retain the defining style. No race modifiers. Face reset preserves texture. New variants use FB12 and clip v10. Prior appearance IDs retain Original.
+
+103 headless passes including touch at three widths, replay, charge timing, recovery and profile. FB4–12 boundaries with full records passed. 720 mesh cases across both models, six face bases, twelve cuts and five settings. 144 Original vertex arrays matched 0.52. Each override adds 308 vertices at build time on the same single torso surface, peak 1134 to 1442. Median headless construction 2.662 vs 3.180 ms, no device inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, icon, scripts, alignment, archive and v2/v3 signatures.
+
+Next check in-motion clipping, silhouette consistency and preview lighting. Pending S21 FE graphics repeats and human charge feedback. Keep provisional 0.48 tuning unchanged until tested. Future work includes exertion and recovery animation, identity preservation through transformations and full visual parity.
