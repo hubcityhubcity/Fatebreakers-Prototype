@@ -2043,6 +2043,26 @@ var moment = -1
 
 var clean_button = Button.new()
 var clean_view = Button.new()
+var landing_button := Button.new()
+var crossing_index := -1
+var landing_mode := false
+var landing_tail := 0
+
+func start_landing():
+	if cursor<0 or clean_view.visible or crossing_index<0: return
+	landing_mode = true
+	show_transport(false)
+	if frozen: toggle_pause()
+	display_clip(maxi(0,crossing_index-2*Engine.physics_ticks_per_second))
+
+func frame_landing(index: int):
+	var age := float(index+landing_tail-crossing_index)/Engine.physics_ticks_per_second
+	var close := smoothstep(-2.,1.6,age)
+	var target: Vector3 = fighters[0].position+Vector3.UP*.1
+	# Keep the camera inside the player's lane to avoid adjacent finishers.
+	camera.position = target+Vector3(lerpf(-1.2,1.1,close),lerpf(3.2,1.22,close),-3.65)
+	camera.look_at(target)
+	camera.fov = lerpf(63.,44.,close)
 
 func setup_clean_view(hud):
 	hud.add_child(clean_button)
@@ -2055,6 +2075,13 @@ func setup_clean_view(hud):
 	clean_button.add_theme_font_size_override("font_size",22)
 	clean_button.pressed.connect(start_clean_loop)
 	clean_button.hide()
+	hud.add_child(landing_button)
+	landing_button.position = Vector2(56,152)
+	landing_button.size = Vector2(208,92)
+	landing_button.text = "LANDING"
+	landing_button.add_theme_font_size_override("font_size",22)
+	landing_button.pressed.connect(start_landing)
+	landing_button.hide()
 	# A transparent touch surface keeps the first returning tap off the controls.
 	hud.add_child(clean_view)
 	clean_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2067,6 +2094,7 @@ func show_transport(enabled):
 	transport.visible = enabled
 	replay.visible = enabled
 	playhead.visible = enabled
+	landing_button.visible = enabled and crossing_index>=0
 	clean_button.visible = enabled
 	clean_view.visible = not enabled
 
@@ -2078,6 +2106,8 @@ func start_clean_loop():
 
 func leave_clean_loop():
 	if cursor<0 or not clean_view.visible: return
+	landing_mode = false
+	landing_tail = 0
 	show_transport(true)
 	if not frozen: toggle_pause()
 	display_clip(maxi(0,cursor-1))
@@ -2141,6 +2171,7 @@ func display_clip(index):
 	var look = frame[4] if frame.size()>=5 else int(awakened and (moment<0 or index>=moment))
 	render_race(frame[0],frame[1],look,frame[5] if frame.size()>=6 else Vector2.ZERO,
 		frame[6] if frame.size()==7 else Vector2i(-1,0),index)
+	if landing_mode: frame_landing(index)
 	cursor = index+1
 	playhead.value = cursor
 	hold_tick = slow
@@ -2250,6 +2281,7 @@ func toggle_replay(memory = false, demo = false, drive = false):
 		speed_button.text = "1×"
 		playhead.max_value = playing.size()
 		playhead.value = 0
+		crossing_index = -1 if drive or previewing else playing.find_custom(func(f): return f[0][0]>=400.)
 		show_transport(true)
 	else:
 		measuring = false
@@ -2257,6 +2289,9 @@ func toggle_replay(memory = false, demo = false, drive = false):
 		cursor = -1
 		get_tree().quit_on_go_back = true
 		replay.offset_right = 440
+		landing_button.hide()
+		landing_mode = false
+		landing_tail = 0
 		clean_button.hide()
 		clean_view.hide()
 		transport.hide()
@@ -3131,7 +3166,7 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 		f.pose(positions[i],remaining if i==0 else 0.,recovery if i==0 else 0.)
 		if positions[i]>=400.:
 			if clip_index>=0:
-				f.finish_pose(finish_age(playing,clip_index,i)/float(Engine.physics_ticks_per_second),point(400.).y)
+				f.finish_pose((finish_age(playing,clip_index,i)+landing_tail)/float(Engine.physics_ticks_per_second),point(400.).y)
 			elif is_same(positions,dist) and not frames.is_empty():
 				var age := finish_age(frames,frames.size()-1,i)+podium_ticks
 				f.finish_pose(age/float(Engine.physics_ticks_per_second),point(400.).y)
@@ -3172,6 +3207,15 @@ func advance(dt):
 		if hold_tick:
 			hold_tick = false
 			return
+		if landing_mode:
+			if cursor-1+landing_tail>=crossing_index+3*Engine.physics_ticks_per_second:
+				leave_clean_loop()
+				return
+			if cursor==playing.size():
+				# Extend only the pose clock when the saved finish ends early.
+				landing_tail += 1
+				display_clip(cursor-1)
+				return
 		if cursor == playing.size():
 			if clean_view.visible:
 				display_clip(0)
