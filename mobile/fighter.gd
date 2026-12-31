@@ -144,7 +144,7 @@ func portrait(style: int, skin: Color, haircut: int):
 	var lips: float = [.115,.122,.106,.128,.108,.119][style]
 	shape(Vector3(0,.66,0),Vector3(.20,.19,.2),skin)
 	contour([[Vector3(0,.658,-.048),w*.45,.102,.23],
-		[Vector3(0,.72,-.032),w*jaw,.145,.09],
+		[Vector3(0,.72,-.032),w*jaw*(.94 if female else 1.),.145,.09],
 		[Vector3(0,.804,-.016),w,.176,0.],
 		[Vector3(0,.92,0),w*.98,.19,.02],
 		[Vector3(0,.97,0),w*.76,.15,.06]],skin,12)
@@ -157,11 +157,12 @@ func portrait(style: int, skin: Color, haircut: int):
 		shape(Vector3(s*gap,.838,-.174),Vector3(.096,.037,.043),Color("fff0da"),.88,s*.09)
 		shape(Vector3(s*gap,.84,-.193),Vector3(.04,.039,.018),hair)
 		shape(Vector3(s*gap-.006,.848,-.203),Vector3(.01,.009,.004),Color.WHITE,1.,0.,4)
-		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.022,.043),hair,1.,s*(.115+.036*(style%3)))
+		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.018 if female else .022,.043),hair,1.,s*(.115+.036*(style%3)))
 	crown(haircut,w,hair)
 
 var run_style := 0
 var physique := 0
+var female := false
 var stature := 0
 var rise := 0.
 
@@ -173,7 +174,8 @@ func build(color, style := 0, appearance := -1):
 	var tone := style if appearance<0 else (appearance/36)%6
 	run_style = (maxi(appearance,0)/216)%3
 	physique = (maxi(appearance,0)/648)%3
-	stature = maxi(appearance,0)/1944
+	female = appearance>=5832
+	stature = (maxi(appearance,0)/1944)%3
 	rise = [0.,-.065,.065][stature]
 	var build_delta: float = [0.,-1.,1.][physique]
 	var skin := Color(["995438","62382c","b57148","784230","cf895d","522f29"][tone])
@@ -198,10 +200,13 @@ func build(color, style := 0, appearance := -1):
 	shape(Vector3(0,.52,.154),Vector3(.47,.205,.255),tint.darkened(.3),.44)
 	shape(Vector3(0,.59,.052),Vector3(.50,.113,.414),tint.lightened(.17),.94)
 	# Shape the clothing around the same skeleton. Keep head and joint anchors intact.
-	if physique:
+	if physique or female:
 		for i in range(coat_start,points.size()):
 			var v := points[i]
 			var chest := smoothstep(.05,.5,v.y)
+			if female:
+				# Tailor the hem, waist and shoulder line around unchanged anchors.
+				v.x *= 1.09-.23*smoothstep(.0,.17,v.y)+.08*smoothstep(.18,.48,v.y)
 			v.x *= 1.+build_delta*(.13-.04*chest)
 			v.z *= 1.+build_delta*.14
 			points[i] = v
@@ -245,10 +250,13 @@ func build(color, style := 0, appearance := -1):
 		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint)
 		shape(Vector3(0,-.35,0),Vector3(.14,.15,.145),skin,.94)
 		finish_joint(elbow)
-		if physique:
+		if physique or female:
 			for joint in [hip,knee,shoulder,elbow]:
 				var mesh = joint.get_child(0 if joint==knee else joint.get_child_count()-1)
 				mesh.scale = Vector3(1.+build_delta*(.05 if joint==hip else .14),1.,1.+build_delta*.15)
+				if female:
+					var fit := 1.05 if joint==hip else .96 if joint==knee else .92
+					mesh.scale *= Vector3(fit,1.,fit)
 		limbs.append([hip,knee,shoulder,elbow,ankle])
 
 # Fixed pool per lane. Water space stays level when the swimmer rolls.
