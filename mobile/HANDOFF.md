@@ -450,3 +450,16 @@ Both prototype models share 12 free cuts. Added straight bob, side sweep, loose 
 94 headless passes including new-cut touch save and replay, three layout widths, recovery and 540 sweep positions. Supplemental FB4–FB9 boundary transfers with full records passed including invalid upper bound rejection. Checked model and hair arithmetic for 23328 IDs. 144 model/face/cut combinations generated distinct cuts per face and model. All 72 legacy torso vertex arrays matched 0.49 exactly. Old/new peak torso vertices 1134/915, one surface each. Headless build medians 13.897/13.996 ms during parallel tests, construction only. Godot 4.8 stable, SDK 36, JDK21, verified v2/v3 signatures, archive, alignment, ARM64, launcher, landscape, icon and scripts.
 
 Pending Galaxy visual inspection especially ponytail/hood and fringe/eyes in motion, Graphics Test and charge feedback. Next expand independently selectable complexion range while preserving previous IDs. Independent facial features and texture choices still open.
+
+## Android 0.51 | 2026-12-30
+
+[Fatebreakers-0.51-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-d565231750c88191a0b1f5b3bb2defec_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-d565231750c88191a0b1f5b3bb2defec_ff42dff4b4d081919d9fd54f2d291234
+SHA256 77fdcb06c9cc537220562954310e79cde6e91e279641845d328b5cf7ab71e940
+27805389 bytes. Source through eb0bd6563099ced19d3bed591523beafcbafcae9. Separate trial51 debug app. Keep old app and transfer before racing.
+
+Shared portrait palette, 18 free tones including original six. Hair selection now preserves upper tone digits. New tones use FB10 and clip v8, old identities retain their codes. No changes to camera, stats or provisional 0.48 timing.
+
+97 headless checks passed including all swatches at three widths, touch and recovery, replay of new shade and 540 sweep positions. Supplemental tests covered FB4–10 transfers with full records including IDs above 65535, rejection at 69984 and tone arithmetic on every valid ID. Across 432 model/hair/tone combinations with one face per cut, torso geometry matched 0.50, 18 color arrays were distinct per model/cut and 144 legacy color arrays matched exactly. Headless median construction 3.098 ms original tones vs 3.000 ms new, no device inference. Godot 4.8 stable, SDK36, JDK21. Verified ARM64, launcher, landscape, scripts, icon, archive integrity, alignment and v2/v3 signatures.
+
+Next independent facial controls. Texture selection still open. Pending real Galaxy palette, graphics and start timing feedback.
