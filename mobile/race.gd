@@ -1369,6 +1369,7 @@ func _ready():
 		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
 		check_heights()
 		check_effort()
+		check_finish_pose()
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
@@ -2139,7 +2140,7 @@ func display_clip(index):
 	title.text = "REPLAY    /    " + frame[2]
 	var look = frame[4] if frame.size()>=5 else int(awakened and (moment<0 or index>=moment))
 	render_race(frame[0],frame[1],look,frame[5] if frame.size()>=6 else Vector2.ZERO,
-		frame[6] if frame.size()==7 else Vector2i(-1,0))
+		frame[6] if frame.size()==7 else Vector2i(-1,0),index)
 	cursor = index+1
 	playhead.value = cursor
 	hold_tick = slow
@@ -2885,6 +2886,7 @@ func press():
 	drive_pending = []
 	lead = []
 	frames.clear()
+	podium_ticks = 0
 	dist.fill(0.)
 	results.clear()
 	running = true
@@ -3079,13 +3081,60 @@ func track_field(positions):
 	camera.look_at(focus)
 	camera.fov = lerpf(75.,54.,weight)
 
-func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO, launch := Vector2i(-1,0)):
+# Locate the first finish sample without storing extra pose data in saved clips.
+func finish_age(history: Array, index: int, lane: int) -> int:
+	var first := 0
+	var last := index
+	while first<last:
+		var mid := (first+last)/2
+		if history[mid][0][lane]>=400.: last = mid
+		else: first = mid+1
+	return index-first
+
+var podium_ticks := 0
+
+func check_finish_pose():
+	var history := []
+	for n in 181:
+		history.append([[minf(400.,398.+.1*n),minf(400.,394.+.1*n),0.,0.,0.,0.]])
+	assert(finish_age(history,180,0)==160 and finish_age(history,180,1)==120)
+	for look in [0,5832,11663,11664,69983,FighterRig.LOOK_COUNT-1]:
+		apply_look(look)
+		var f = fighters[0]
+		f.position = point(400.)
+		f.pose(400.,0.)
+		var feet := []
+		for leg in f.limbs: feet.append(leg[4].to_global(Vector3(0,-.07,0)))
+		var reference: Transform3D
+		for tick in [0,14,42,90,150,360,720,90]:
+			f.finish_pose(tick/60.,point(400.).y)
+			for i in 2:
+				var foot = f.limbs[i][4]
+				assert(foot.to_global(Vector3(0,-.07,0)).distance_to(feet[i])<.0001)
+				assert(foot.global_basis.is_equal_approx(Basis.IDENTITY))
+			if tick==14: assert(f.position.y<point(400.).y+.89)
+			if tick==42: assert(f.torso.rotation.x<-.43)
+			if tick==90:
+				if reference!=Transform3D.IDENTITY: assert(reference==f.torso.global_transform)
+				reference=f.torso.global_transform
+			if tick>=360: assert(absf(f.torso.rotation.x)<.07)
+	apply_look(0)
+	render_race()
+	print("PASS: staggered finishes, both models, planted soles, settling and reverse seek")
+
+func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO, launch := Vector2i(-1,0), clip_index := -1):
 	var clock: Vector2 = drive_clock() if running and cursor<0 else recorded
 	var recovery := smoothstep(0.,.28,clock.x)*smoothstep(0.,.55,clock.y)
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
 		f.pose(positions[i],remaining if i==0 else 0.,recovery if i==0 else 0.)
+		if positions[i]>=400.:
+			if clip_index>=0:
+				f.finish_pose(finish_age(playing,clip_index,i)/float(Engine.physics_ticks_per_second),point(400.).y)
+			elif is_same(positions,dist) and not frames.is_empty():
+				var age := finish_age(frames,frames.size()-1,i)+podium_ticks
+				f.finish_pose(age/float(Engine.physics_ticks_per_second),point(400.).y)
 	if look<0: look = mantle_state()
 	fighters[0].pose_mantle(positions[0],remaining,look>0,look==3)
 	course_map.visible = not clean_view.visible and (running or cursor>=0) and remaining<=0
@@ -3157,6 +3206,8 @@ func advance(dt):
 				memory_frames = frames.duplicate()
 				if not save_clip("awakening"): summary.text = "Could not save the awakening replay."
 			show_clips()
+	elif results.size()==6 and not selector.visible and not overlay.visible and not rebuild.visible:
+		podium_ticks += 1
 	render_race()
 
 func _physics_process(dt):
