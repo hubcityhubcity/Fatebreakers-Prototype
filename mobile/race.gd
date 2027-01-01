@@ -445,10 +445,7 @@ func setup_mastery(hud):
 	mastery.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var player = fighters[0]
 	for index in RECORD_KEYS.size():
-		var side = [0,-1,1,0][index]
-		var ribbon = player.part(player.scarf,Vector3(side*.25,.11 if index==3 else .025,.65),Vector3(.15,.055,1.4 if side==0 else 1.12),Color(["ffce50","bf89ff","67f6ff","54ffaf"][index]))
-		ribbon.rotation.y = side*.36
-		if index==3: ribbon.rotation.x = -.27
+		var ribbon = player.trial_ribbon(index,Color(["ffce50","bf89ff","67f6ff","54ffaf"][index]))
 		ribbons.append(ribbon)
 
 func best_ms(key):
@@ -469,7 +466,7 @@ func refresh_mastery():
 	var record = "No ranked time" if pb<0 else "Best %.3f s" % (pb/1000.)
 	var target = "GOLD EARNED" if has_gold(key) else "Gold at %.3f s" % (GOLD_MS[key]/1000.)
 	mastery.text = "%s    /    %s    /    %d of 4 ribbons" % [record,target,count]
-	mastery.text += "\n" + ("All trial ribbons earned" if count==4 else "Beat or match gold without a Surge to earn a scarf ribbon.")
+	mastery.text += "\n" + ("All trial ribbons earned" if count==4 else "Beat or match gold without a Surge to earn a collar ribbon.")
 	mastery.modulate = Color("ffdb78" if has_gold(key) else "e0dbff")
 	mastery.show()
 
@@ -1383,6 +1380,7 @@ func _ready():
 		check_wall_transitions()
 		check_air_route()
 		check_flight_sightlines()
+		check_swim_cloth()
 		check_street_stride()
 		check_effort()
 		check_finish_pose()
@@ -3405,6 +3403,46 @@ func check_heights():
 	apply_look(0)
 	render_race()
 	print("PASS: both models, three heights and 216 palm/sole targets")
+
+func check_swim_cloth():
+	for slot in 6:
+		apply_look(slot*1944+648*(slot%3))
+		var f = fighters[0]
+		assert(f.scarf.get_parent()==f.torso and f.scarf.get_child_count()==5)
+		assert(f.scarf.get_child(0).mesh.get_aabb().end.z<.10)
+		for rival in fighters.slice(1): assert(rival.scarf.get_child_count()==1)
+		for tab in ribbons:
+			var rest = tab.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var bent = tab.mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+			for i in 3: assert(rest[i]==bent[i])
+			assert(rest[16]!=bent[16] and tab.mesh.get_aabb().size.y<.26)
+		var lifted := [false,false]
+		var caught := [false,false]
+		var previous := [null,null]
+		for tick in 301:
+			var d := 220.+tick*.02
+			f.position = point(d)
+			f.pose(d,0.)
+			for side in 2:
+				var elbow = f.limbs[side][3]
+				var hand: Vector3 = elbow.to_global(Vector3(0,-.35,0))-point(d)
+				if previous[side]!=null: assert(previous[side].distance_to(hand)<.06)
+				previous[side] = hand
+				if hand.y>.03 and elbow.global_position.y-point(d).y>hand.y+.05: lifted[side]=true
+				if hand.y<-.1 and hand.z<-.94: caught[side]=true
+		assert(lifted.all(func(v):return v) and caught.all(func(v):return v))
+		var saved := []
+		for tab in ribbons: saved.append([tab.transform,tab.get_blend_shape_value(0)])
+		var wake = f.foam_centers.duplicate()
+		for d in [390.,12.,226.]:
+			f.position = point(d)
+			f.pose(d,0.)
+		for i in 4:
+			assert(saved[i]==[ribbons[i].transform,ribbons[i].get_blend_shape_value(0)])
+		assert(f.foam_centers==wake)
+	apply_look(0)
+	render_race()
+	print("PASS: collar, pinned pennants, elbow-led recovery, catch, wake and seek across six looks")
 
 func check_street_stride():
 	var contacts := 0
