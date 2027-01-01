@@ -1274,6 +1274,8 @@ func _ready():
 		if s in [1,2]: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
 		track.rotation.x = atan2(b.y-a.y,a.z-b.z)
 		stage_marks(track,s,a.distance_to(b))
+		if s==1:
+			box(self,Vector3(16.,.16,.36),b+Vector3(0,-.04,.04),"ab90c7")
 		for lane in 7:
 			box(track,Vector3(.045,.02,a.distance_to(b)),Vector3((lane-3)*2.5,.11,0),"8270c5")
 	for i in 6:
@@ -1371,6 +1373,7 @@ func _ready():
 			for i in 6: assert(fighters[i].torso.get_child(0).mesh==identities[i])
 		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
 		check_heights()
+		check_wall_transitions()
 		check_effort()
 		check_finish_pose()
 		var runner = fighters[0]
@@ -3320,3 +3323,45 @@ func check_effort():
 		render_race(field,0.,0,Vector2(5.,0.))
 		assert(normal==[f.torso.transform,f.limbs[0][3].transform,f.limbs[0][0].transform,f.limbs[0][1].transform])
 	print("PASS: effort, Overdrive recovery, opponent isolation, contact and reverse seek")
+
+func check_wall_transitions():
+	for slot in 6:
+		apply_look(slot*1944)
+		var f = fighters[0]
+		for gate in [100.,200.]:
+			var previous := []
+			var poses := []
+			for tick in 501:
+				var d = gate-3.+tick*.01
+				f.position = point(d)
+				f.position.x = -1.25
+				f.pose(d,0.)
+				var points := [f.position,f.torso.to_global(Vector3(0,.8,0))]
+				for j in f.limbs:
+					points.append_array([j[1].global_position,j[4].global_position,j[3].global_position,j[3].to_global(Vector3(0,-.35,0))])
+				for k in points.size():
+					if previous.size(): assert(points[k].distance_to(previous[k])<.06)
+					var local: Vector3 = points[k]-point(gate)
+					if gate==100.: assert(local.y>0.)
+					if gate==100. or (local.y<.035 and local.z>-.15):
+						assert(local.dot(Vector3.UP.rotated(Vector3.RIGHT,atan(f.SLOPE)))+.11>.1)
+				if d>=99.25 and d<=100.65:
+					var grip = rung_frames[8]*Vector3(0,1.15,0)+Vector3.RIGHT*.325
+					var step = rung_frames[2]*Vector3(0,.5,0)-Vector3.RIGHT*.12
+					assert(points[9].distance_to(grip)<.001 and f.limbs[0][4].to_global(Vector3(0,-.07,0)).distance_to(step)<.001)
+				if d>=198.35 and d<=199.55:
+					for side in 2:
+						var lip = point(200.)+Vector3(-1.25+.325*(2*side-1),.10,.09)
+						assert(points[5+side*4].distance_to(lip)<.001)
+				previous = points
+				poses.append([f.torso.global_transform,f.limbs[1][3].global_transform])
+			for tick in range(500,-1,-5):
+				var d = gate-3.+tick*.01
+				f.position = point(d)
+				f.position.x = -1.25
+				f.pose(d,0.)
+				assert(f.torso.global_transform.is_equal_approx(poses[tick][0]))
+				assert(f.limbs[1][3].global_transform.is_equal_approx(poses[tick][1]))
+	apply_look(0)
+	render_race()
+	print("PASS: wall catch, opposite foot, lip press, clearance and reverse seeks across both models and three heights")
