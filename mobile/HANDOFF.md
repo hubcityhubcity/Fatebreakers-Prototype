@@ -598,3 +598,17 @@ Android branch 92a5af01847fb7f5d486aa3a5f436150aad0181c. Varied curl height, dir
 Godot 4.8 headless isolated tests passed 48 main, 48 touch and 20 recovery with no logged warnings or errors. 120 looks across both bodies retained peak 4188 triangles and 12 joint surfaces. Reviewed before/after software projections of 12 portrait meshes. Separate geometry probe found zero frontal hair intersections at 480 sampled eye centers per revision (12 cuts × 5 textures × 2 scalp widths × 4 eye positions). These checks leave moving camera angles and phone performance unverified.
 
 SDK and matching Android templates absent here. No new APK. Keep 0.58 as latest verified package. Next focus on expression and cloth joins, review both models in motion and wide shots before packaging the next visual milestone. Preserve 0.57 locomotion and existing gameplay.
+
+## Android 0.59 | 2027-01-01 | character expression and clothing
+
+Fatebreakers-0.59-debug.apk (27838157 bytes), com.hubcitygames.fatebreakers.trial59, version 59. Source through a4620c313a409234911ed24360833b91a408f870.
+SHA-256 9075b7eb80c9cbde149800b5493e81be89a66309f57e264c249d533c3d9d4c7c
+Library libfile_fde3_f-fed24109b9a081918a6dd2d624090df4_ff42dff4b4d081919d9fd54f2d291234, backing file_00000000e03491fd96ecff6c7102089e, version 0.
+https://chatgpt.com/library?file_id=libfile_fde3_f-fed24109b9a081918a6dd2d624090df4_ff42dff4b4d081919d9fd54f2d291234&account_id=personal
+Saved copy retrieved into a fresh directory, hash and byte comparison matched. Separate installation. Keep the old app for clips and copy TRANSFER into the empty new profile before racing.
+
+Includes hair pass above. One normalized facial blend shape on the existing torso changes brows, eyes and mouth with set tension, exertion, awakening and recovery. Race distance and existing clocks drive it for repeatable seeks. Refit front/back webbing and pouch, revised strap after software mesh preview showed clipping. Reviewed neutral and focused projections for both bodies. These are prototype assets. No balance, camera, profile schema or traversal changes.
+
+Godot 4.8 stable with matching templates, Java 21, SDK 36 and build tools 36.1.0. Final isolated tests 48 main, 48 touch, 20 recovery with no logged errors or warnings. 120 looks checked for localized expression, reverse seek and reset, 12 joint surfaces, peak 4180 triangles (was 4188), six default torsos 9960. Headless pose benchmark with rigs in scene tree, 12 alternating measured batches of 600 poses per revision, median 99.78 before vs 99.12 microseconds after under concurrent load. Excludes rendering and Android blend shape cost. Verified archive, v2/v3 signatures, 16 KB zip alignment, ARM64 only, launcher alias, landscape and compiled project assets.
+
+Pending S21 FE install, visual review and unrecorded Graphics Test against 0.57 baseline. No new phone or GPU timing evidence. Next inspect player readability in wide shots and natural running and water contacts while preserving wall and flight work. Retain broader roadmap.
