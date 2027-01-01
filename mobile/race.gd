@@ -1372,11 +1372,13 @@ func _ready():
 			assert(not silhouettes.has(bounds.size))
 			silhouettes.append(bounds.size)
 			identities.append(body)
-		assert(identities.size()==6 and torso_budget<=9000)
+		# Bounded visual-fidelity increment: six default torsos, no new surfaces.
+		assert(identities.size()==6 and torso_budget<=10400)
 		for at in [0.,150.,250.,345.,300.,345.,0.]:
 			render_race([at,at,at,at,at,at],1.25 if at==300. else 0.,3)
 			for i in 6: assert(fighters[i].torso.get_child(0).mesh==identities[i])
 		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
+		check_fidelity_meshes()
 		check_heights()
 		check_wall_transitions()
 		check_air_route()
@@ -3302,6 +3304,39 @@ func advance(dt):
 
 func _physics_process(dt):
 	advance(dt)
+
+# Exercise the highest-detail appearance paths without changing player state.
+func check_fidelity_meshes():
+	var peak := 0
+	for gender in 2:
+		for cut in 12:
+			for texture in 5:
+				var face: int = (cut+texture)%6
+				var tone: int = (cut*5+texture*3)%18
+				var build: int = (cut+texture)%3
+				var height: int = (cut+texture*2)%3
+				var look: int = face+6*(cut%6)+36*(tone%6)+648*build+1944*height+5832*gender+11664*(cut/6)+23328*(tone/6)
+				look += FighterRig.BASE_LOOKS*((cut*11+texture*7)%243)+FighterRig.TEXTURE_STEP*texture
+				var rig = FighterRig.new()
+				add_child(rig)
+				rig.build(COLORS[0],0,look)
+				var count := 0
+				var triangles := 0
+				for node in rig.find_children("*","MeshInstance3D",true,false):
+					if not node.mesh is ArrayMesh: continue
+					assert(node.mesh.get_surface_count()==1)
+					count += 1
+					var data: Array = node.mesh.surface_get_arrays(0)
+					var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+					var ids: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+					assert(vertices.size()==data[Mesh.ARRAY_COLOR].size() and ids.size()%3==0)
+					for v in vertices: assert(v.is_finite())
+					for i in ids: assert(i>=0 and i<vertices.size())
+					triangles += ids.size()/3
+				assert(count==12 and triangles<=4200)
+				peak = maxi(peak,triangles)
+				rig.free()
+	print("PASS: 120 diverse detailed looks, one surface per joint and bounded mesh cost ",peak)
 
 func check_heights():
 	var base_top := 0.

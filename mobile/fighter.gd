@@ -250,21 +250,38 @@ func portrait(style: int, skin: Color, haircut: int, details: int):
 	var fullness := 1.+.24*adjustment(details,3)
 	gap += .008*adjustment(details,4)
 	shape(Vector3(0,.66,0),Vector3(.20,.19,.2),skin)
+	# Sculpt the chin, jaw, cheek and temples instead of a single angular face shell.
+	# Retain the scalp and facial feature controls so existing hair and profiles fit.
 	contour([[Vector3(0,.658,-.048),w*.45,.102,.23],
 		[Vector3(0,.72,-.032),w*jaw*(.94 if female else 1.),.145,.09],
+		[Vector3(0,.759,-.024),lerpf(w*jaw,cheek,.58),.166,.035],
 		[Vector3(0,.804,-.016),cheek,.176,0.],
+		[Vector3(0,.853,-.006),lerpf(cheek,w,.56),.182,.02],
 		[Vector3(0,.92,0),w*.98,.19,.02],
 		[Vector3(0,.97,0),w*.76,.15,.06]],skin,12)
-	shape(Vector3(0,.799,-.187),Vector3(nose*.61,.079,.058),skin.lightened(.092),1.36)
-	shape(Vector3(0,.768,-.192),Vector3(nose,.026,.052),skin.darkened(.054))
-	shape(Vector3(0,.731,-.178),Vector3(lips,.017*fullness,.026),skin.lerp(Color("401e31"),.62))
-	shape(Vector3(0,.718,-.178),Vector3(lips*.8,.013*fullness,.023),skin.lerp(Color("dc877b"),.46))
-	for s in [-1,1]:
-		shape(Vector3(s*cheek*.966,.812,0),Vector3(.061,.099,.075),skin)
-		shape(Vector3(s*gap,.838,-.174),Vector3(.096,.037,.043),Color("fff0da"),.88,s*.09)
-		shape(Vector3(s*gap,.84,-.193),Vector3(.04,.039,.018),hair)
-		shape(Vector3(s*gap-.006,.848,-.203),Vector3(.01,.009,.004),Color.WHITE,1.,0.,4)
-		shape(Vector3(s*gap,.873,-.173),Vector3(.115,.018 if female else .022,.043),hair,1.,s*(.115+.036*(style%3)))
+	# A connected tapered bridge and tip, with subtle shaded alae. No skin-tone-dependent shape.
+	contour([[Vector3(0,.756,-.18),nose*.36,.027,.13],
+		[Vector3(0,.774,-.201),nose*.48,.038,.035],
+		[Vector3(0,.796,-.194),nose*.30,.034,.015],
+		[Vector3(0,.836,-.174),nose*.23,.024,.06]],skin.lightened(.06),8)
+	for side in [-1,1]:
+		shape(Vector3(side*nose*.25,.758,-.216),Vector3(nose*.25,.009,.012),skin.darkened(.36),.75,side*.12,4)
+	var lip_tint := skin.lerp(Color("401e31"),.51)
+	shape(Vector3(0,.728,-.181),Vector3(lips,.017*fullness,.022),lip_tint,.87,0.,8)
+	shape(Vector3(0,.717,-.18),Vector3(lips*.82,.014*fullness,.021),skin.lerp(Color("dc877b"),.34),.79,0.,8)
+	for side in [-1,1]:
+		# Rounded ear and contrasting inner fold.
+		contour([[Vector3(side*cheek*.966,.765,.003),.017,.024,.18],
+			[Vector3(side*cheek*1.01,.805,.003),.030,.035,.05],
+			[Vector3(side*cheek*.977,.853,.004),.020,.024,.09]],skin,6)
+		shape(Vector3(side*cheek*1.075,.815,-.018),Vector3(.016,.039,.017),skin.darkened(.18),.68,side*.12,4)
+		# Tapered eye silhouette and thin dark lash line. Iris inset rather than protruding.
+		var eye_center := Vector3(side*gap,.838,-.174)
+		shape(eye_center,Vector3(.102,.040,.043),hair.lerp(skin,.19),.77,side*.09,6)
+		shape(eye_center+Vector3(0,0,-.017),Vector3(.084,.028,.021),Color("fff0da"),.72,side*.09,8)
+		shape(Vector3(side*gap,.84,-.202),Vector3(.033,.032,.014),hair,1.,0.,6)
+		shape(Vector3(side*gap-.006,.846,-.211),Vector3(.009,.008,.003),Color.WHITE,1.,0.,4)
+		shape(Vector3(side*gap,.873,-.176),Vector3(.109,.016 if female else .020,.034),hair,.72,side*(.115+.036*(style%3)),6)
 	var first := points.size()
 	crown(haircut,w,hair)
 	texture_hair(first,details/243,haircut,w,hair)
@@ -296,10 +313,23 @@ func build(color, style := 0, appearance := -1):
 	add_child(torso)
 	portrait(face,skin,haircut,maxi(appearance,0)/BASE_LOOKS)
 	var coat_start := points.size()
-	shape(Vector3.ZERO,Vector3(.43,.21,.31),INK,.94)
-	shape(Vector3(0,.28,0),Vector3(.56,.54,.36),tint,.7)
-	shape(Vector3(0,.065,0),Vector3(.44,.06,.32),tint.darkened(.42))
-	shape(Vector3(0,.325,-.163),Vector3(.025,.45,.038),canvas)
+	# Fitted urban-fantasy jacket: pelvis, tapered waist, ribcage and rounded shoulders.
+	# Keep the .55 shoulder width and baseline rig dimensions unchanged.
+	contour([[Vector3(0,-.105,0),.186,.133,.18],[Vector3.ZERO,.215,.155,.06],
+		[Vector3(0,.105,0),.209,.147,.12]],INK,8)
+	contour([[Vector3(0,.023,0),.196,.126,.24],
+		[Vector3(0,.085,0),.218,.151,.13],
+		[Vector3(0,.20,0),.207,.148,.07],
+		[Vector3(0,.34,0),.248,.177,.02],
+		[Vector3(0,.46,.008),.268,.180,0.],
+		[Vector3(0,.55,0),.280,.168,.07],
+		[Vector3(0,.58,.009),.185,.139,.12]],tint,8)
+	contour([[Vector3(0,.035,0),.201,.143,.23],
+		[Vector3(0,.065,0),.222,.164,.08],
+		[Vector3(0,.099,0),.218,.155,.22]],tint.darkened(.34),8)
+	# Narrow raised zipper follows the jacket's front profile; no extra surface.
+	for seam in [[.143,.22,-.159],[.374,.24,-.18]]:
+		shape(Vector3(0,seam[0],seam[2]),Vector3(.019,seam[1],.018),canvas,.92,0.,6)
 	# Cross-body webbing and a folded hood over the back of the jacket.
 	for side in [-1,1]:
 		shape(Vector3(0,.327,side*.17),Vector3(.082,.61,.046),INK,1.,-.68)
@@ -339,22 +369,39 @@ func build(color, style := 0, appearance := -1):
 		var knee = pivot(hip,Vector3(0,-.43,0))
 		var shoulder = pivot(torso,Vector3(side*.325,.51+rise,0))
 		var elbow = pivot(shoulder,Vector3(0,-.325,0))
-		shape(Vector3(0,-.21,0),Vector3(.229,.47,.25),PLATE,.78)
+		# Tapered cargo trousers with an anatomically rounded thigh and knee overlap.
+		contour([[Vector3(0,-.445,0),.081,.091,.19],
+			[Vector3(0,-.34,0),.092,.105,.11],
+			[Vector3(0,-.195,0),.1145,.125,.03],
+			[Vector3(0,-.055,0),.110,.117,.01],
+			[Vector3(0,.025,0),.098,.101,.10]],PLATE,10)
 		shape(Vector3(side*.097,-.236,0),Vector3(.074,.166,.178),INK)
 		shape(Vector3(side*.109,-.18,0),Vector3(.068,.035,.17),PLATE)
 		finish_joint(hip)
-		shape(Vector3(0,-.2,0),Vector3(.175,.46,.186),INK,.72)
+		contour([[Vector3(0,-.43,0),.060,.065,.20],
+			[Vector3(0,-.31,0),.071,.076,.14],
+			[Vector3(0,-.18,0),.0875,.093,.04],
+			[Vector3(0,-.07,0),.083,.089,.03],
+			[Vector3(0,.03,0),.076,.083,.12]],INK,10)
 		shape(Vector3(0,-.347,0),Vector3(.17,.13,.18),tint)
 		finish_joint(knee)
 		var ankle = pivot(knee,Vector3(0,-.43,0))
 		shape(Vector3(0,.017,-.06),Vector3(.192,.112,.34),PLATE,1.06)
 		shape(Vector3(0,-.049,-.06),Vector3(.201,.042,.354),canvas)
 		finish_joint(ankle)
-		shape(Vector3(0,-.109,0),Vector3(.208,.357,.224),tint,.84)
+		contour([[Vector3(0,-.287,0),.087,.09,.18],
+			[Vector3(0,-.205,0),.095,.101,.08],
+			[Vector3(0,-.105,0),.104,.112,.02],
+			[Vector3(0,.016,0),.098,.109,.07],
+			[Vector3(0,.068,0),.071,.078,.04]],tint,10)
 		shape(Vector3(0,-.254,0),Vector3(.201,.052,.216),canvas)
 		shape(Vector3(0,-.308,0),Vector3(.177,.072,.181),skin)
 		finish_joint(shoulder)
-		shape(Vector3(0,-.144,0),Vector3(.155,.336,.16),skin,.72)
+		contour([[Vector3(0,-.312,0),.052,.059,.19],
+			[Vector3(0,-.236,0),.062,.064,.10],
+			[Vector3(0,-.119,0),.0775,.080,.03],
+			[Vector3(0,-.018,0),.073,.074,.06],
+			[Vector3(0,.024,0),.064,.066,.14]],skin,10)
 		shape(Vector3(0,-.245,0),Vector3(.143,.103,.145),INK)
 		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint)
 		shape(Vector3(0,-.35,0),Vector3(.14,.15,.145),skin,.94)
