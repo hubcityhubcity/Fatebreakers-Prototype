@@ -1,22 +1,44 @@
 extends Node3D
 
 # Sample from the same remaining time for live events and replay scrubbing.
-var shards = MultiMesh.new()
+var shards := MultiMesh.new()
+var sparks := MultiMeshInstance3D.new()
+var checking := false
+var traces := PackedVector3Array()
+
+# A single tapered stroke with a luminous spine and a soft falloff.
+func stroke_mesh() -> ArrayMesh:
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = PackedVector3Array([
+		Vector3.ZERO,Vector3.UP,Vector3(-1,.36,0),Vector3(-.16,.36,0),
+		Vector3(0,.36,0),Vector3(.16,.36,0),Vector3(1,.36,0)])
+	var edge := Color(1,1,1,0)
+	var mid := Color(1,1,1,.58)
+	data[Mesh.ARRAY_COLOR] = PackedColorArray([mid,mid,edge,mid,Color.WHITE,mid,edge])
+	data[Mesh.ARRAY_INDEX] = PackedInt32Array([0,2,3,0,3,4,0,4,5,0,5,6,1,3,2,1,4,3,1,5,4,1,6,5])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
 var caption = Label.new()
 var bars = []
-var gold = Color("ffcd6a")
-var violet = Color("af86ff")
+var gold := Color("ffcd6a")
+var violet := Color("af86ff")
 
 func build(hud):
 	shards.transform_format = MultiMesh.TRANSFORM_3D
 	shards.use_colors = true
-	shards.mesh = BoxMesh.new()
-	shards.instance_count = 48
-	var sparks = MultiMeshInstance3D.new()
+	shards.mesh = stroke_mesh()
+	shards.instance_count = 72
 	sparks.multimesh = shards
 	var material = StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sparks.custom_aabb = AABB(Vector3(-9,-9,-2),Vector3(18,18,4))
 	sparks.material_override = material
 	add_child(sparks)
 	for bottom in [false,true]:
@@ -55,12 +77,68 @@ func sample(t, center, camera, preview):
 	camera.fov = 64.-19.*charge+29.*release
 	caption.text = ("PREVIEW    /    " if preview else "") + ("DEFY FATE" if t<.48 else "LIMIT BREAKER")
 	caption.modulate = violet.lerp(gold,smoothstep(.42,.54,t))
-	for i in shards.instance_count:
-		var a = i*2.39996 + charge*1.8 + release*.6
-		var height = (i%11)/10.0 - .5
-		var r = (2.4-1.72*charge)+release*(2.4+i%5)
-		var pos = Vector3(sin(a)*r,height*(2.1+release*4.),cos(a)*r)
-		var axis = Basis(Vector3.UP,a)*Basis(Vector3.RIGHT,-.5+release*1.8)
-		var size = Vector3(.018,.09+.025*(i%6)+release*.45,.018)
-		shards.set_instance_transform(i,Transform3D(axis*Basis.from_scale(size),pos))
-		shards.set_instance_color(i,gold if i%3==0 or t>.48 else violet)
+	# Keep the fracture plane behind the fighter throughout the orbit.
+	sparks.transform = Transform3D(camera.basis,focus-center-camera.basis.z*.52)
+	fracture(t,charge,release)
+
+func stroke(i: int, start: Vector3, end: Vector3, width: float, ink: Color):
+	var along := end-start
+	var across := Vector3(along.y,-along.x,0).normalized()*width
+	var frame := Basis(across,along,Vector3.BACK)
+	shards.set_instance_transform(i,Transform3D(frame,start))
+	shards.set_instance_color(i,ink)
+	if checking:
+		assert(frame.is_finite() and frame.determinant()>0. and start.is_finite())
+		assert(minf(start.length(),end.length())>.32 and maxf(start.length(),end.length())<9.)
+		traces.append_array([start,end,across,Vector3(ink.r,ink.g,ink.b)])
+
+# Limit Breaker draws in six violet fissures, then breaks their tips loose.
+# Every endpoint depends only on clip time, even on a backwards seek.
+func fracture(t: float, charge: float, release: float):
+	var flash := smoothstep(.415,.49,t)*(1.-smoothstep(.49,.66,t))
+	var bloom := (1.-smoothstep(.76,1.,t))
+	var tint := violet.lerp(gold,smoothstep(.44,.52,t))
+	var core := tint.lerp(Color("fff7da"),.72*flash)
+	var radius := 1.46-.98*charge+1.47*release
+	for arm in 6:
+		var a := arm*TAU/6.+.24+.78*charge-.43*release
+		var ray := Vector3(cos(a),sin(a),0)
+		var side := Vector3(-ray.y,ray.x,0)
+		var root := ray*radius
+		var reach := .55+.38*charge+1.12*release+.16*cos(arm*4.)
+		var joint := root+reach*(ray*.43+side*(.24+.055*sin(arm*3.+t*27.)))
+		var notch := root+reach*(ray*.58+side*.038)
+		var tip := root+reach*(ray+side*.28)
+		var w := .005+bloom*(.045+.065*charge+.104*flash)
+		var i := arm*4
+		stroke(i,root,joint,w,core)
+		stroke(i+1,joint,notch,w*.76,core)
+		stroke(i+2,notch+ray*.35*release,tip,w*.68,tint)
+		stroke(i+3,joint,joint+reach*(side*.35+ray*.095),w*.48,tint)
+	for i in 48:
+		var a := i*2.39996+charge*1.24+release*.23
+		var ray := Vector3(cos(a),sin(a),0)
+		var side := Vector3(-ray.y,ray.x,0)
+		var r := radius+.073*(i%11)+release*(.4+.56*(i%7))
+		var p := ray*r
+		var tail := ray*(.13+.033*(i%5)+release*.85)+side*(.24-.22*charge)
+		stroke(24+i,p,p+tail,.004+bloom*(.024+.014*(i%3)+.045*flash),core if i%3 else gold)
+
+func verify_fracture():
+	checking = true
+	var saved := []
+	for tick in 151:
+		traces.clear()
+		var t := tick/150.
+		fracture(t,smoothstep(0.,.46,t),smoothstep(.48,.92,t))
+		assert(traces.size()==4*shards.instance_count)
+		saved.append(traces.duplicate())
+	assert(saved[0]!=saved[72] and saved[72]!=saved[150])
+	for tick in range(150,-1,-1):
+		traces.clear()
+		var t := tick/150.
+		fracture(t,smoothstep(0.,.46,t),smoothstep(.48,.92,t))
+		assert(traces==saved[tick])
+	traces.clear()
+	checking = false
+	print("PASS: Limit Breaker fracture bounds, spine widths, colors and reverse seeks across 151 phases")
