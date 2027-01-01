@@ -525,6 +525,8 @@ var appearance := 0
 var wearing := 0
 var draft := 0
 var clip_looks := {}
+var clip_agility := {}
+var replay_agility := 0
 var customize := Button.new()
 var wardrobe := CanvasLayer.new()
 var portrait_cam := Camera3D.new()
@@ -1092,6 +1094,9 @@ class District:
 		for side in [-1,1]:
 			for i in 25:
 				var edge := origin+Vector3(side*8.38,rise*i/25.,-depth*(i+.5)/25.)
+				if stage==3:
+					var shift := FighterRig.air_offset(302.+4.*i)
+					edge += Vector3(0,shift.y-2.8,shift.z)
 				if verify and side==1:
 					checks.append(AABB(edge-Vector3(.38,2.375,depth*.0198),Vector3(.76,2.42,depth*.0396)))
 				if stage==3:
@@ -1257,7 +1262,7 @@ func water_light(meter: float):
 func point(d):
 	var fraction := clampf((d-100.)*.01,0.,1.)
 	return Vector3(0,fraction*FighterRig.WALL_RISE+maxf(0,d-300)*.35,
-		-d+fraction*(100.-FighterRig.WALL_DEPTH))
+		-d+fraction*(100.-FighterRig.WALL_DEPTH))+FighterRig.air_offset(d)
 
 func _ready():
 	drill.hide()
@@ -1374,6 +1379,7 @@ func _ready():
 		print("PASS: six distinct silhouettes, shared torso surfaces, transformation and seek ",torso_budget)
 		check_heights()
 		check_wall_transitions()
+		check_air_route()
 		check_effort()
 		check_finish_pose()
 		var runner = fighters[0]
@@ -1443,12 +1449,13 @@ func _ready():
 			var current = []
 			for index in 6:
 				var flyer = fighters[index]
-				var center = ([2,0,1,3,4,5][index]-2.5)*2.5
+				var center = ([2,0,1,3,4,5][index]-2.5)*2.5+point(at).x
 				assert(absf(flyer.position.x-center)<=.341)
 				if at>=310. and at<=387.:
 					assert(flyer.position.y-point(at).y>1.4)
-					assert(flyer.rotation.x< -1.18 and flyer.rotation.x> -1.28)
-					assert((flyer.position.x-center)*flyer.torso.rotation.y<=.00001)
+					var tangent = (point(at+.5)-point(at-.5)).normalized()
+					assert(flyer.basis.y.dot(tangent)>.97)
+					assert(absf(flyer.torso.rotation.y)<=.63)
 					bank_min = minf(bank_min,flyer.torso.rotation.y)
 					bank_max = maxf(bank_max,flyer.torso.rotation.y)
 				for limb in flyer.limbs:
@@ -1956,11 +1963,13 @@ func clip_path(slot):
 
 func save_clip(slot, samples = frames):
 	clip_looks[slot] = appearance
+	clip_agility[slot] = ranks[3]
 	var path = ProjectSettings.globalize_path(clip_path(slot))
 	var file = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file: return false
-	file.store_32(10 if appearance>=FighterRig.TEXTURE_STEP else 9 if appearance>=FighterRig.BASE_LOOKS else 8 if appearance>=23328 else 7 if appearance>=11664 else 6 if appearance>=5832 else 5 if appearance>=1944 else 4 if appearance>=648 else 3 if appearance>=216 else 2)
+	file.store_32(11)
 	file.store_32(appearance)
+	file.store_32(ranks[3])
 	file.store_var(samples, false)
 	file.flush()
 	var ok = file.get_error() == OK
@@ -1973,9 +1982,11 @@ func load_clip(slot):
 	var file = FileAccess.open(path,FileAccess.READ)
 	if not file or file.get_length() > 1048576 or file.get_length()<9: return []
 	var version = file.get_32()
-	if version not in [1,2,3,4,5,6,7,8,9,10]: return []
+	if version not in [1,2,3,4,5,6,7,8,9,10,11]: return []
 	var identity = file.get_32() if version>=2 else 0
-	if identity<0 or identity>=(FighterRig.LOOK_COUNT if version==10 else FighterRig.TEXTURE_STEP if version==9 else 69984 if version==8 else 23328 if version==7 else 11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
+	if identity<0 or identity>=(FighterRig.LOOK_COUNT if version>=10 else FighterRig.TEXTURE_STEP if version==9 else 69984 if version==8 else 23328 if version==7 else 11664 if version==6 else 5832 if version==5 else 1944 if version==4 else 648 if version==3 else 216): return []
+	var agility := file.get_32() if version==11 else 0
+	if agility>CAP: return []
 	var offset = file.get_position()
 	var size = file.get_32()
 	if size != file.get_length()-offset-4: return []
@@ -2008,10 +2019,9 @@ func load_clip(slot):
 		if onset<0 or onset>LEAD_TICKS or data[onset][5].x>.001: return []
 		for i in onset:
 			if data[i][5]!=Vector2.ZERO: return []
-		clip_looks[slot] = identity
-		return data
-	if not data.back()[0].all(func(d): return d==400): return []
+	elif not data.back()[0].all(func(d): return d==400): return []
 	clip_looks[slot] = identity
+	clip_agility[slot] = agility
 	return data
 
 func show_clips():
@@ -2268,7 +2278,9 @@ func toggle_replay(memory = false, demo = false, drive = false):
 			for tick in int(2.5*ticks):
 				playing.append([[300.,314.,310.,305.,297.,293.],2.5-float(tick)/ticks,"PREVIEW",0])
 		if playing.is_empty(): return
-		if not previewing: apply_look(clip_looks.get("drive" if drive else "awakening" if memory else "finish",0))
+		var slot := "drive" if drive else "awakening" if memory else "finish"
+		replay_agility = 0 if previewing else clip_agility.get(slot,0)
+		if not previewing: apply_look(clip_looks.get(slot,0))
 		course.hide()
 		mastery.hide()
 		edit_stats.hide()
@@ -3062,7 +3074,7 @@ func show_drive(d: float, clock: Vector2, remaining: float):
 	var tangent: Vector3 = center-point(maxf(0.,d-1.))
 	var pitch := atan2(tangent.y,-tangent.z)
 	# Expanding segmented pressure ring normal to the direction of travel.
-	var ring := Basis(Vector3.RIGHT,pitch)
+	var ring := Basis(Vector3.UP,atan2(-tangent.x,-tangent.z))*Basis(Vector3.RIGHT,pitch)
 	for i in (16 if punch>.001 else 0):
 		var angle := TAU*i/16.+age*1.8
 		var axis := ring*Basis(Vector3.BACK,angle)
@@ -3079,7 +3091,7 @@ func show_drive(d: float, clock: Vector2, remaining: float):
 			var lag := length*u
 			var wave := sin(8.*u-age*12.+side)
 			var tip: Vector3 = point(maxf(0.,d-lag))-center
-			tip.x = side*(.31+u*(.21+.34*flight+.4*swim)+wave*.06*u)
+			tip.x += side*(.31+u*(.21+.34*flight+.4*swim)+wave*.06*u)
 			tip.y += .09+u*(.13*wave+.17*flight)+swim*absf(wave)*.13
 			var delta := tip-last
 			var axis := Basis.IDENTITY
@@ -3118,6 +3130,9 @@ func track_field(positions):
 	azimuth = lerpf(azimuth,.58+.18*sin(.068*meter),wall)
 	height = lerpf(height,2.4+5.*smoothstep(183.,199.,meter),wall)
 	radius = lerpf(radius,11.,wall)
+	var air := smoothstep(304.,318.,meter)*(1.-smoothstep(379.,392.,meter))
+	height -= air*5.4
+	azimuth += air*.32*sin((meter-305.)*.09)
 	var focus: Vector3 = point(meter+1.6)+Vector3.UP*1.45
 	var anchor: Vector3 = point(meter)
 	if weight>0.:
@@ -3182,10 +3197,11 @@ func check_finish_pose():
 func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO, launch := Vector2i(-1,0), clip_index := -1):
 	var clock: Vector2 = drive_clock() if running and cursor<0 else recorded
 	var recovery := smoothstep(0.,.28,clock.x)*smoothstep(0.,.55,clock.y)
+	var skill: float = (replay_agility if clip_index>=0 or measuring else ranks[3])/float(CAP)
 	for i in 6:
 		var f = fighters[i]
 		f.position = point(positions[i])+Vector3.RIGHT*([2,0,1,3,4,5][i]-2.5)*2.5
-		f.pose(positions[i],remaining if i==0 else 0.,recovery if i==0 else 0.)
+		f.pose(positions[i],remaining if i==0 else 0.,recovery if i==0 else 0.,skill if i==0 else .16*i)
 		if positions[i]>=400.:
 			if clip_index>=0:
 				f.finish_pose((finish_age(playing,clip_index,i)+landing_tail)/float(Engine.physics_ticks_per_second),point(400.).y)
@@ -3365,3 +3381,44 @@ func check_wall_transitions():
 	apply_look(0)
 	render_race()
 	print("PASS: wall catch, opposite foot, lip press, clearance and reverse seeks across both models and three heights")
+
+func check_air_route():
+	# The corridor curves in all three axes but reconnects to both decks.
+	assert(point(322.).y-point(340.).y>7.)
+	assert(point(362.).y-point(380.).y>8.)
+	assert(point(362.).y-point(340.).y>24.)
+	for d in [300.,305.,390.,400.]: assert(FighterRig.air_offset(d)==Vector3.ZERO)
+	for slot in [0,3]:
+		apply_look(slot*1944)
+		var f = fighters[0]
+		var rookie := []
+		for rank in [0,5,CAP]:
+			var poses := []
+			for tick in 1001:
+				var d := 300.+tick*.1
+				f.position = point(d)
+				f.pose(d,0.,0.,rank/float(CAP))
+				assert(f.global_transform.is_finite())
+				if d>=390.:
+					for limb in f.limbs:
+						var foot = limb[4].global_position
+						assert(foot.y-point(d).y+.35*(foot.z-point(d).z)>.04)
+				poses.append([f.global_transform,f.limbs[0][3].global_transform,f.limbs[1][1].global_transform])
+			if rank==0: rookie = poses
+			else: assert(poses[500]!=rookie[500])
+			for tick in range(1000,-1,-4):
+				var d := 300.+tick*.1
+				f.position = point(d)
+				f.pose(d,0.,0.,rank/float(CAP))
+				assert(poses[tick]==[f.global_transform,f.limbs[0][3].global_transform,f.limbs[1][1].global_transform])
+	apply_look(0)
+	var samples = [[[400.,400.,400.,400.,400.,400.],0.,"TEST",0]]
+	var old_rank = ranks[3]
+	ranks[3] = CAP
+	assert(save_clip("airtest",samples))
+	ranks[3] = old_rank
+	clip_agility.erase("airtest")
+	assert(load_clip("airtest")==samples and clip_agility.airtest==CAP)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(clip_path("airtest")))
+	render_race()
+	print("PASS: two flight drops, deck clearance, three skill levels, both models, seek and rank reload")
