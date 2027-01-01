@@ -424,7 +424,12 @@ func water_pose(d: float, surface: Vector3):
 
 # Track-local coordinates: travel along -Z, height along the slope normal.
 const RUNG := .88
-const SLOPE := .7
+# Distance remains a race coordinate. Faster climbing advances the same
+# sequence of fixed hand and foot placements at a higher cadence.
+const WALL_RISE := 52.5
+const WALL_DEPTH := 6.
+const SLOPE := WALL_RISE/WALL_DEPTH
+const WALL_RATE := sqrt(WALL_RISE*WALL_RISE+WALL_DEPTH*WALL_DEPTH)/100.
 const TOP := .20
 const HIP_HEIGHT := .68
 const LEAN := -1.45
@@ -446,14 +451,14 @@ func solve_joint(forward: float, down: float, upper: float, lower: float, sign_b
 	var start := atan2(forward,down)-atan2(lower*sin(bend),upper+lower*cos(bend))
 	return Vector2(start,bend)
 
-func climb_limb(joints: Array, distance: float, side: int, weight: float):
+func climb_limb(joints: Array, distance: float, side: int, weight: float, lean: float, hip: float):
 	var palm := grip(distance,side,.50)
 	var sole := grip(distance,side,.50-RUNG)
-	var arm := solve_joint(palm.x+(.51+rise)*sin(LEAN),HIP_HEIGHT+(.51+rise)*cos(LEAN)-TOP-.065-palm.y,.325,.35,1.)
-	var leg := solve_joint(sole.x,HIP_HEIGHT-TOP-.07-sole.y,.43,.43,-1.)
+	var arm := solve_joint(palm.x+(.51+rise)*sin(lean),hip+(.51+rise)*cos(lean)-TOP-.065-palm.y,.325,.35,1.)
+	var leg := solve_joint(sole.x,hip-TOP-.07-sole.y,.43,.43,-1.)
 	joints[0].rotation.x = lerpf(joints[0].rotation.x,leg.x,weight)
 	joints[1].rotation.x = lerpf(joints[1].rotation.x,leg.y,weight)
-	joints[2].rotation.x = lerpf(joints[2].rotation.x,arm.x-LEAN,weight)
+	joints[2].rotation.x = lerpf(joints[2].rotation.x,arm.x-lean,weight)
 	joints[2].rotation.z *= 1.-weight
 	joints[3].rotation.x = lerpf(joints[3].rotation.x,arm.y,weight)
 	joints[4].rotation.x = -(leg.x+leg.y)*weight
@@ -487,7 +492,7 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
 	var support := smoothstep(100.,102.,d)*(1.-smoothstep(198.,200.,d))
-	var distance := (d-100.)*sqrt(1.+SLOPE*SLOPE)
+	var distance := (d-100.)*WALL_RATE
 	var prone = smoothstep(198.,202.,d)*moving
 	var flying = smoothstep(298.,302.,d)*(1.-smoothstep(391.,400.,d))
 	var swimming = prone*(1.-smoothstep(298.,302.,d))
@@ -529,12 +534,18 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 	torso.rotation.x -= .14*form+winded*(.18+.045*breath)+drag*(.09+.03*breath)
 	torso.rotation.y += .08*form*swing
 	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*sin(arc*2.)+.24*launch) + .2*burst
+	var lean := LEAN
+	var hip := HIP_HEIGHT
 	if support>0.:
+		# Draw the chest toward the wall as each supporting elbow folds.
+		var pull := .5+.5*sin(TAU*distance/RUNG)
+		lean -= .135*pull
+		hip -= .055*pull
 		var slope := atan(SLOPE)
 		rotation.x = lerpf(tilt,slope,support)
-		torso.rotation.x = lerpf(torso.rotation.x,LEAN,support)
+		torso.rotation.x = lerpf(torso.rotation.x,lean,support)
 		torso.rotation.y *= 1.-support
-		position = position.lerp(surface-Vector3.UP*.11+Vector3.UP.rotated(Vector3.RIGHT,slope)*HIP_HEIGHT,support)
+		position = position.lerp(surface-Vector3.UP*.11+Vector3.UP.rotated(Vector3.RIGHT,slope)*hip,support)
 	scarf.position = torso.transform * Vector3(0,.61+rise,.21)
 	scarf.rotation = Vector3(-tilt+.24+.19*sin(phase)*moving,.18*swing,0)
 	clasp.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
@@ -576,7 +587,7 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck-.27*drag
 			joints[3].rotation.x += glide*(.16+.32*settle-.16*lead)
 			joints[4].rotation.x = -.52*glide
-		if support>0.: climb_limb(joints,distance,i,support)
+		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
 	water_pose(d,surface)
 
 # One instanced mesh for both fans of tapered Limit Breaker crystals.
