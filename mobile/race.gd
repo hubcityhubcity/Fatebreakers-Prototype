@@ -23,7 +23,6 @@ var frames = []
 var cursor = -1
 var cinematic = preload("res://awakening.gd").new()
 var previewing = false
-var halo = MeshInstance3D.new()
 
 const SKILLS = ["Speed", "Strength", "Endurance", "Agility", "Willpower"]
 const EFFECTS = ["Run", "Climb", "Swim", "Fly", "Overdrive"]
@@ -1425,14 +1424,9 @@ func _ready():
 	replay.add_theme_font_size_override("font_size",26)
 	replay.pressed.connect(toggle_replay)
 	replay.hide()
-	halo.mesh = TorusMesh.new()
-	var glow = StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color("ffb644")
-	halo.material_override = glow
-	add_child(halo)
 	add_child(cinematic)
 	cinematic.build(hud)
+	if test: cinematic.verify_fracture()
 	setup_transport(hud)
 	setup_clips(hud)
 	setup_profile(hud)
@@ -1646,7 +1640,7 @@ func _ready():
 		render_race(sample,0.)
 		var pose = runner.limbs[0][3].global_transform
 		render_race([300.,300.,300.,300.,300.,300.],1.25)
-		assert(absf(runner.rotation.x)<.01 and halo.visible)
+		assert(absf(runner.rotation.x)<.01 and cinematic.visible)
 		render_race(sample,0.)
 		assert(pose.is_equal_approx(runner.limbs[0][3].global_transform))
 		print("PASS: six motion samples, awakening and repeatable pose")
@@ -3359,11 +3353,8 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
-	halo.visible = remaining > 0
 	if remaining > 0:
 		var phase = 1.0 - remaining / 2.5
-		halo.position = fighters[0].position + Vector3.UP * (-.75 + phase * 1.8)
-		halo.scale = Vector3.ONE * (.7 + 3.0 * pow(phase, 6))
 
 		cinematic.sample(phase,fighters[0].position,camera,previewing)
 
