@@ -375,18 +375,25 @@ func build(color, style := 0, appearance := -1):
 			[Vector3(0,-.195,0),.1145,.125,.03],
 			[Vector3(0,-.055,0),.110,.117,.01],
 			[Vector3(0,.025,0),.098,.101,.10]],PLATE,10)
-		shape(Vector3(side*.097,-.236,0),Vector3(.074,.166,.178),INK)
-		shape(Vector3(side*.109,-.18,0),Vector3(.068,.035,.17),PLATE)
+		shape(Vector3(side*.097,-.236,0),Vector3(.074,.166,.178),INK,1.,0.,6)
+		shape(Vector3(side*.109,-.18,0),Vector3(.068,.035,.17),PLATE,1.,0.,6)
 		finish_joint(hip)
 		contour([[Vector3(0,-.43,0),.060,.065,.20],
 			[Vector3(0,-.31,0),.071,.076,.14],
 			[Vector3(0,-.18,0),.0875,.093,.04],
 			[Vector3(0,-.07,0),.083,.089,.03],
 			[Vector3(0,.03,0),.076,.083,.12]],INK,10)
-		shape(Vector3(0,-.347,0),Vector3(.17,.13,.18),tint)
+		shape(Vector3(0,-.347,0),Vector3(.17,.13,.18),tint,1.,0.,6)
 		finish_joint(knee)
 		var ankle = pivot(knee,Vector3(0,-.43,0))
-		shape(Vector3(0,.017,-.06),Vector3(.192,.112,.34),PLATE,1.06)
+		# Low toe box, rising instep, padded high-top collar and contrasting sole.
+		contour([[Vector3(0,-.032,-.06),.099,.174,.16],
+			[Vector3(0,.018,-.06),.096,.17,.04],
+			[Vector3(0,.067,-.012),.085,.114,.0],
+			[Vector3(0,.121,.012),.083,.087,.14]],PLATE,8)
+		shape(Vector3(0,.102,.011),Vector3(.183,.036,.19),tint.lightened(.16),.96,0.,6)
+		for lace in 2:
+			shape(Vector3(0,.047+.017*lace,-.162+.037*lace),Vector3(.11,.012,.026),canvas,1.,side*.06,4)
 		shape(Vector3(0,-.049,-.06),Vector3(.201,.042,.354),canvas)
 		finish_joint(ankle)
 		contour([[Vector3(0,-.287,0),.087,.09,.18],
@@ -395,16 +402,21 @@ func build(color, style := 0, appearance := -1):
 			[Vector3(0,.016,0),.098,.109,.07],
 			[Vector3(0,.068,0),.071,.078,.04]],tint,10)
 		shape(Vector3(0,-.254,0),Vector3(.201,.052,.216),canvas)
-		shape(Vector3(0,-.308,0),Vector3(.177,.072,.181),skin)
+		shape(Vector3(0,-.308,0),Vector3(.177,.072,.181),skin,1.,0.,6)
 		finish_joint(shoulder)
 		contour([[Vector3(0,-.312,0),.052,.059,.19],
 			[Vector3(0,-.236,0),.062,.064,.10],
 			[Vector3(0,-.119,0),.0775,.080,.03],
 			[Vector3(0,-.018,0),.073,.074,.06],
 			[Vector3(0,.024,0),.064,.066,.14]],skin,10)
-		shape(Vector3(0,-.245,0),Vector3(.143,.103,.145),INK)
-		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint)
-		shape(Vector3(0,-.35,0),Vector3(.14,.15,.145),skin,.94)
+		shape(Vector3(0,-.245,0),Vector3(.143,.103,.145),INK,1.,0.,6)
+		shape(Vector3(0,-.297,0),Vector3(.148,.024,.15),tint,1.,0.,6)
+		# Curled knuckles and an opposed thumb mirror across the body.
+		contour([[Vector3(0,-.422,-.009),.041,.035,.23],
+			[Vector3(0,-.387,-.008),.060,.076,.09],
+			[Vector3(0,-.339,0),.064,.071,.02],
+			[Vector3(0,-.292,0),.052,.056,.13]],skin,6)
+		shape(Vector3(-side*.051,-.355,-.038),Vector3(.062,.081,.065),skin,.76,-side*.32,5)
 		finish_joint(elbow)
 		if physique or female:
 			for joint in [hip,knee,shoulder,elbow]:
@@ -716,6 +728,15 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck-.27*drag-.42*novice*(1.+side*sin(arc))
 			joints[3].rotation.x += glide*(.16+.32*settle-.16*lead)
 			joints[4].rotation.x = -.52*glide
+		# Align the shoe with the arrival deck about the planted sole.
+		# Leave the ankle itself in rig space for the wall and finish solvers.
+		var shoe = joints[4].get_child(0)
+		if d>390.:
+			var sole := Vector3.DOWN*.07
+			var pitch_up := Basis(Vector3.RIGHT,atan(.35)*smoothstep(390.,398.,d))
+			shoe.transform = Transform3D(pitch_up,sole-pitch_up*sole)
+		elif shoe.transform!=Transform3D.IDENTITY:
+			shoe.transform = Transform3D.IDENTITY
 		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
 	if (d>97. and d<102.) or (d>197. and d<202.): wall_transition(d,surface)
 	water_pose(d,surface)
