@@ -688,6 +688,33 @@ static func air_offset(d: float) -> Vector3:
 	# Ease back on the climb and accelerate down each drop.
 	return Vector3(1.5*span*sin((d-310.)*.155),lift,1.25*span*cos((d-322.)*.16))
 
+# Distance, not elapsed frames, sets each footfall on the opening street.
+const RUN_RATE := 1.85
+const RUN_CYCLE := TAU/RUN_RATE
+const STANCE := .32
+
+func street_leg(joints: Array, side: int, d: float, height: float, weight: float):
+	var travel := fposmod(d+STANCE-side*RUN_CYCLE*.5,RUN_CYCLE)
+	var swing := clampf((travel-2.*STANCE)/(RUN_CYCLE-2.*STANCE),0.,1.)
+	# Track one world point through stance. Match the ground speed on both
+	# ends of recovery, folding the heel early and lifting the knee late.
+	var forward := STANCE-travel+RUN_CYCLE*smoothstep(0.,1.,swing)
+	var arc := sin(PI*swing)
+	var turn := sin(TAU*swing)
+	var lift := arc*(.36+.045*turn)+.112*turn*turn
+	var pitch := arc*(-.58-.75*turn)
+	var launch := smoothstep(0.,1.,d)
+	pitch *= launch
+	var angles := solve_joint(forward*launch,height-.07-lift*launch,.43,.43,-1.)
+	if weight==1.:
+		joints[0].rotation.x = angles.x
+		joints[1].rotation.x = angles.y
+		joints[4].rotation.x = pitch-angles.x-angles.y
+		return
+	joints[0].rotation.x = lerpf(joints[0].rotation.x,angles.x,weight)
+	joints[1].rotation.x = lerpf(joints[1].rotation.x,angles.y,weight)
+	joints[4].rotation.x = weight*(pitch-angles.x-angles.y)
+
 func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
@@ -701,7 +728,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 	# Hold entry/exit angles steady during the crossfade to avoid wrap flips.
 	var crawl := (clampf(d,202.,298.)-202.)*TAU/6.+lane_phase
 	var wet: float = swimming*(1.-burst)
-	var phase = d*1.85
+	var phase = d*RUN_RATE
 	var swing = sin(phase)*moving
 	var glide = flying*(1.-burst)
 	# Derive pose from course distance so pauses and reverse seeks reproduce it.
@@ -741,6 +768,13 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 	torso.rotation.x -= .14*form+winded*(.18+.045*breath)+drag*(.09+.03*breath)
 	torso.rotation.y += .08*form*swing
 	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*novice*sin(arc*2.)+.24*launch+.32*surge) + .2*burst
+	var street: float = (1.-smoothstep(95.,97.,d))*(1.-burst)
+	var height: float = lerpf(.93,.78+.162*swing*swing,moving*moving)
+	if street>0.:
+		position.y = lerpf(position.y,surface.y+height,street)
+		# Small pre-jump rise keeps the toe clear as the wall catch takes over.
+		if d>95.:
+			position.y += .016*smoothstep(95.,95.4,d)*(1.-smoothstep(96.9,97.,d))
 	var lean := LEAN
 	var hip := HIP_HEIGHT
 	if support>0.:
@@ -760,6 +794,15 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		var side = i*2-1
 		var stride = swing*side
 		var joints = limbs[i]
+		# A full street stride needs no swimming, wall or flight joint transforms.
+		if street==1.:
+			street_leg(joints,i,d,height,street)
+			joints[2].rotation.x = -(.67+.17*form-.21*winded)*stride
+			joints[2].rotation.z = side*.12
+			joints[3].rotation.x = moving*(1.32+.26*form-.39*winded)
+			var boot = joints[4].get_child(0)
+			if boot.transform!=Transform3D.IDENTITY: boot.transform = Transform3D.IDENTITY
+			continue
 		var bend = maxf(0.,cos(phase)*side)*moving
 		joints[0].rotation.x = lerpf(.78*stride+.31*bend+.32*climb,.21*stride,prone)
 		joints[1].rotation.x = lerpf(-1.22*bend-.35*climb,-.19*bend,prone)
@@ -807,6 +850,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 			shoe.transform = Transform3D(pitch_up,sole-pitch_up*sole)
 		elif shoe.transform!=Transform3D.IDENTITY:
 			shoe.transform = Transform3D.IDENTITY
+		if street>0.: street_leg(joints,i,d,height,street)
 		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
 	if (d>97. and d<102.) or (d>197. and d<202.): wall_transition(d,surface)
 	water_pose(d,surface)
