@@ -723,7 +723,7 @@ var demo_distance := 0.
 var show_stride := false
 
 func preview_stride(dt: float):
-	demo_distance = fposmod(demo_distance+dt*5.,TAU/1.85)
+	demo_distance = fposmod(demo_distance+dt*5.,FighterRig.RUN_CYCLE)
 	model.position = Vector3(0,499.07,0)
 	model.pose(12.+demo_distance,0.)
 	model.rotation.y = [0.,1.25,PI,-1.25][angle_index]
@@ -1383,11 +1383,13 @@ func _ready():
 		check_wall_transitions()
 		check_air_route()
 		check_flight_sightlines()
+		check_street_stride()
 		check_effort()
 		check_finish_pose()
 		var runner = fighters[0]
 		var sample = [30.,150.,250.,330.,398.,400.]
 		render_race(sample,0.)
+		var running_ankle = runner.limbs[1][4].transform
 		assert(fighters[2].rotation.x < -1.5 and fighters[3].rotation.x < -1.)
 		assert(fighters[1].torso.rotation.x < runner.torso.rotation.x)
 		assert(fighters[5].rotation.x == 0.)
@@ -1507,7 +1509,7 @@ func _ready():
 					assert(foot.distance_to(foot_target)<.001)
 		var planted = runner.limbs[1][4].global_transform
 		render_race(sample,0.)
-		assert(runner.limbs[1][4].rotation.x==0.)
+		assert(runner.limbs[1][4].transform.is_equal_approx(running_ankle))
 		var again = 100.+(56.5*FighterRig.RUNG-.15)/FighterRig.WALL_RATE
 		render_race([again,again,again,again,again,again],0.)
 		assert(planted.is_equal_approx(runner.limbs[1][4].global_transform))
@@ -3403,6 +3405,35 @@ func check_heights():
 	apply_look(0)
 	render_race()
 	print("PASS: both models, three heights and 216 palm/sole targets")
+
+func check_street_stride():
+	var contacts := 0
+	for slot in 6:
+		apply_look(slot*1944+216*(slot%3))
+		var f = fighters[0]
+		var previous := [0.,0.]
+		for tick in range(4851):
+			var d := tick*.02
+			f.position = point(d)
+			f.pose(d,0.)
+			var step := roundi(d*FighterRig.RUN_RATE/PI)
+			var anchor := step*PI/FighterRig.RUN_RATE
+			for side in 2:
+				var leg = f.limbs[side]
+				var ankle = leg[4]
+				for z in [-.237,.117]:
+					assert(ankle.to_global(Vector3(0,-.07,z)).y>-.0001)
+				assert(absf(leg[1].rotation.x-previous[side])<.12)
+				previous[side] = leg[1].rotation.x
+				if side==step%2 and d>=1. and d<=95. and absf(d-anchor)<=.32:
+					var target := Vector3((2*side-1)*.12,0,-anchor)
+					assert(ankle.to_global(Vector3(0,-.07,0)).distance_to(target)<.0001)
+					assert(ankle.global_basis.is_equal_approx(Basis.IDENTITY))
+					contacts += 1
+	assert(contacts>10000)
+	apply_look(0)
+	render_race()
+	print("PASS: planted strides, heel and toe clearance, knee continuity across six looks ",contacts)
 
 func check_effort():
 	var f = fighters[0]
