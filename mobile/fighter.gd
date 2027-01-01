@@ -428,9 +428,15 @@ func build(color, style := 0, appearance := -1):
 	clasp.position.y += rise*.341/.51
 	clasp.position.z *= 1.+build_delta*.14
 	clasp.rotation.z = PI/4
-	add_child(scarf)
-	shape(Vector3(0,0,.34),Vector3(.135,.045,.68),tint.lightened(.3))
-	shape(Vector3(0,0,.573),Vector3(.103,.048,.054),canvas)
+	# A folded collar follows the jacket. Only earned trial pennants hang free.
+	torso.add_child(scarf)
+	scarf.position = Vector3(0,.58+rise,.23)
+	scarf.scale = Vector3(1.+build_delta*.08,1.,1.+build_delta*.14)
+	scarf.position.z *= scarf.scale.z
+	contour([[Vector3(0,-.12,.03),.097,.034,.26],
+		[Vector3(0,-.064,.022),.172,.052,.11],
+		[Vector3(0,0,-.016),.21,.061,.03],
+		[Vector3(0,.028,-.034),.182,.042,.16]],tint.lightened(.17),8)
 	finish_joint(scarf)
 	for side in [-1,1]:
 		var hip = pivot(self,Vector3(side*.12,0,0))
@@ -500,6 +506,52 @@ var foam := MultiMeshInstance3D.new()
 var lane_phase := 0.
 var foam_centers := PackedVector3Array()
 
+func trial_ribbon(index: int, dye: Color) -> MeshInstance3D:
+	# Stitched top, curved fold, split hem. One surface per earned color.
+	var cloth := MeshInstance3D.new()
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var faces := PackedInt32Array()
+	for row in 6:
+		var t := row/5.
+		for col in 3:
+			var edge := col-1
+			var notch := .044 if row==5 and edge==0 else 0.
+			vertices.append(Vector3(edge*(.033+.006*t),-.24*t+notch,.065*sin(2.4*t)+.012*edge*edge*t))
+			colors.append(dye.lightened(.48) if row==1 else dye.darkened(.14*edge*edge+.09*t))
+			if col and row:
+				var k := row*3+col
+				faces.append_array([k-4,k-3,k,k-4,k,k-1])
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_COLOR] = colors
+	data[Mesh.ARRAY_INDEX] = faces
+	var mesh := ArrayMesh.new()
+	var curled := vertices.duplicate()
+	for i in curled.size():
+		var fraction := float(i/3)/5.
+		curled[i].x += .024*fraction*fraction
+		curled[i].z += .054*fraction*sin(5.*fraction)
+	var target := []
+	target.resize(Mesh.ARRAY_MAX)
+	target[Mesh.ARRAY_VERTEX] = curled
+	mesh.add_blend_shape("Ripple")
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data,[target])
+	cloth.mesh = mesh
+	cloth.material_override = fabric
+	cloth.position = Vector3((index-1.5)*.083,-.05,.056 if index in [1,2] else .032)
+	scarf.add_child(cloth)
+	return cloth
+
+func stream_ribbons(d: float, wind: float):
+	for i in range(1,scarf.get_child_count()):
+		var tab := scarf.get_child(i)
+		var flutter := sin(d*2.1+i*.86)
+		tab.set_blend_shape_value(0,wind*(.5+.5*flutter))
+		tab.rotation = Vector3(-.13-wind*(.57+.19*flutter),.08*flutter,(i-2.5)*.095+.045*wind*flutter)
+
 func build_water(style: int):
 	lane_phase = style*.48
 	var drop := SphereMesh.new()
@@ -532,9 +584,12 @@ func water_pose(d: float, surface: Vector3):
 		var contact := 1.-smoothstep(.03,.23,absf(hand.y))
 		for j in 10:
 			var slot := i*10+j
-			var t := fposmod(d*.26+j/7.+lane_phase+i*.07,1.)
-			var pos := Vector3(side*(.27+t*.69+.05*sin(17.*t)),.037,-.21+3.9*t)
-			var size := Vector3(.15,.062,.66)*sin(PI*t)*strength
+			# Carry the shoulder pulse downstream with the foam.
+			var t := fposmod(d/3.9+j/7.+lane_phase+i*.07,1.)
+			var wave := .5+.5*cos((d-202.-3.9*t)*TAU/6.+lane_phase+i*PI)
+			var pulse := wave*wave
+			var pos := Vector3(side*(.27+t*.56+.14*pulse+.035*sin(17.*t)),.037,-.21+3.9*t)
+			var size := Vector3(.13+.09*pulse,.054+.052*pulse,.56+.19*pulse)*sin(PI*t)*strength
 			var color := Color("c5ffff").lerp(Color("2683a7"),t)
 			if j>=7:
 				var arc := (j-7)*.5
@@ -602,6 +657,7 @@ func finish_pose(seconds: float, ground: float):
 	var flex := landing*.38+lean*(.06+tired*(.16+.024*breath))
 	var fold := landing*.2+lean*(.045+.49*tired+(.016+.055*tired)*breath)
 	set_focus(tired*(.64+.17*breath)+.16*landing)
+	stream_ribbons(400.+seconds,1.-lean)
 	position.y = ground+.07+.86*cos(flex)
 	torso.rotation.x = -fold
 	for side in 2:
@@ -613,8 +669,6 @@ func finish_pose(seconds: float, ground: float):
 		joints[2].rotation.x = fold-.24*landing-.09*lean
 		joints[2].rotation.z = (2*side-1)*(.12+.24*landing+.055*lean)
 		joints[3].rotation.x = .48*landing+lean*(.19+.13*tired+.035*breath)
-	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
-	scarf.rotation.x = .24+lean*(.64+.06*breath)+.17*landing
 
 # Use the same distance clock as the race and clips. Angles below are
 # measured in world space so a planted wrist survives the torso pivot.
@@ -645,7 +699,6 @@ func wall_transition(d: float, surface: Vector3):
 	rotation.x = axis
 	torso.rotation.x = lerpf(old_chest,chest,weight)-axis
 	torso.rotation.y *= 1.-weight
-	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
 	for side in 2:
 		var joints: Array = limbs[side]
 		var hand := base+Vector3(0,.10,.09)
@@ -787,8 +840,6 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		torso.rotation.x = lerpf(torso.rotation.x,lean,support)
 		torso.rotation.y *= 1.-support
 		position = position.lerp(surface-Vector3.UP*.11+Vector3.UP.rotated(Vector3.RIGHT,slope)*hip,support)
-	scarf.position = torso.transform * Vector3(0,.61+rise,.21)
-	scarf.rotation = Vector3(-tilt+.24+.19*sin(phase)*moving,.18*swing,0)
 	clasp.material_override.albedo_color = tint.lightened(.5).lerp(Color("ffdb67"),burst)
 	for i in 2:
 		var side = i*2-1
@@ -808,6 +859,10 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		joints[1].rotation.x = lerpf(-1.22*bend-.35*climb,-.19*bend,prone)
 		var arm = -(.67+.17*form-.21*winded)*stride + climb*(1.65-.45*stride)
 		var stroke := PI*(1-i)-crawl
+		# Lengthen the catch and drive past the hip. Ease to the existing
+		# entry and takeoff poses before either transition.
+		var swim_cycle := smoothstep(202.,205.,d)*(1.-smoothstep(295.,298.,d))
+		stroke += .23*sin(stroke)*swim_cycle
 		var recovery := maxf(0.,-sin(stroke))
 		var pull := maxf(0.,sin(stroke))
 		var kick := 3.*crawl+i*PI
@@ -829,7 +884,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 			arm = lerpf(0.,reach,glide)
 		joints[2].rotation.x = arm
 		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+(.13+.23*launch+.48*settle+lead*.25+.23*novice+.19*sin(PI*sweep))*glide+1.24*burst)
-		joints[3].rotation.x = moving*(1.32+.26*form-.5*climb-.39*winded)*(1.-prone)+wet*(.79*pull+1.23*recovery)
+		joints[3].rotation.x = moving*(1.32+.26*form-.5*climb-.39*winded)*(1.-prone)+wet*((.79+.27*swim_cycle)*pull+(1.23+swim_cycle*(.71-1.26*cos(stroke)))*recovery)
 		joints[4].rotation.x = 0.
 		if flying>0.:
 			# Tired flyers bend at the elbow and trail their knees below the slipstream.
@@ -853,6 +908,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		if street>0.: street_leg(joints,i,d,height,street)
 		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
 	if (d>97. and d<102.) or (d>197. and d<202.): wall_transition(d,surface)
+	stream_ribbons(d,moving*(1.-.65*support-.58*wet)*(.78+.22*recovery_weight))
 	water_pose(d,surface)
 
 # One instanced mesh for both fans of tapered Limit Breaker crystals.
@@ -916,12 +972,11 @@ func set_position_pose(seconds: float, release: float, power: int):
 	if weight<=0.: return
 	var tension := .48+.14*power+.07*sin(seconds*4.+lane_phase)+.13*smoothstep(9.,10.,seconds)
 	set_focus(weight*tension)
+	stream_ribbons(seconds,.08*tension)
 	var hips := .82-.24*tension
 	position.y = lerpf(position.y,hips,weight)
 	torso.rotation.x = lerpf(torso.rotation.x,-.48-.44*tension,weight)
 	torso.rotation.y = lerpf(torso.rotation.y,.17,weight)
-	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
-	scarf.rotation.x = lerpf(scarf.rotation.x,.34+.08*sin(seconds*5.),weight)
 	for i in 2:
 		var side := i*2-1
 		var joints: Array = limbs[i]
