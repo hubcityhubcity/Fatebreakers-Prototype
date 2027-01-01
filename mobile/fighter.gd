@@ -567,6 +567,7 @@ func build_water(style: int):
 	pool.use_colors = true
 	pool.mesh = drop
 	pool.instance_count = 20
+	for i in [7,8,9,17,18,19]: pool.set_instance_color(i,Color("efffff"))
 	foam_centers.resize(pool.instance_count)
 	foam.multimesh = pool
 	add_child(foam)
@@ -582,27 +583,32 @@ func water_pose(d: float, surface: Vector3):
 		var side := i*2-1
 		var hand: Vector3 = limbs[i][3].to_global(Vector3(0,-.35,0))-surface
 		var contact := 1.-smoothstep(.03,.23,absf(hand.y))
-		for j in 10:
+		var yaw := Basis(Vector3.UP,side*.19)
+		var pool := foam.multimesh
+		# Emit seven wake samples and three hand droplets per side. Droplets
+		# never use the wake envelope, color gradient or traveling pulse.
+		for j in 7:
 			var slot := i*10+j
-			# Carry the shoulder pulse downstream with the foam.
 			var t := fposmod(d/3.9+j/7.+lane_phase+i*.07,1.)
 			var wave := .5+.5*cos((d-202.-3.9*t)*TAU/6.+lane_phase+i*PI)
 			var pulse := wave*wave
 			var pos := Vector3(side*(.27+t*.56+.14*pulse+.035*sin(17.*t)),.037,-.21+3.9*t)
 			var size := Vector3(.13+.09*pulse,.054+.052*pulse,.56+.19*pulse)*sin(PI*t)*strength
-			var color := Color("c5ffff").lerp(Color("2683a7"),t)
-			if j>=7:
-				var arc := (j-7)*.5
-				pos = Vector3(hand.x+side*arc*.18,.045+contact*sin(arc*PI)*.18,hand.z+arc*.32)
-				size = Vector3(.11,.135,.21)*contact*strength
-				color = Color("efffff")
-			# Keep scale nonsingular even when the droplet is submerged.
 			if size.y<.002:
 				pos.y = -.2
 				size = Vector3.ONE*.001
 			foam_centers[slot] = pos
-			foam.multimesh.set_instance_transform(slot,Transform3D(Basis(Vector3.UP,side*.19)*Basis.from_scale(size),pos))
-			foam.multimesh.set_instance_color(slot,color)
+			pool.set_instance_transform(slot,Transform3D(yaw*Basis.from_scale(size),pos))
+			pool.set_instance_color(slot,Color("c5ffff").lerp(Color("2683a7"),t))
+		var spray := Vector3(.11,.135,.21)*contact*strength
+		var hidden := spray.y<.002
+		var basis := yaw*Basis.from_scale(Vector3.ONE*.001 if hidden else spray)
+		for j in 3:
+			var slot := i*10+7+j
+			var y := .045+contact*.18 if j==1 else .045
+			var pos := Vector3(hand.x+side*j*.09,-.2 if hidden else y,hand.z+j*.16)
+			foam_centers[slot] = pos
+			pool.set_instance_transform(slot,Transform3D(basis,pos))
 
 # Track-local coordinates: travel along -Z, height along the slope normal.
 const RUNG := .88
