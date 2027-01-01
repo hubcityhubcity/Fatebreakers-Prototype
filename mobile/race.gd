@@ -962,6 +962,10 @@ class District:
 			var u := Vector3(cos(a),0,sin(a))*size*scale_factor
 			var v := Vector3(cos(b),0,sin(b))*size*scale_factor
 			face(base+u*bottom,base+v*bottom,roof+v*top,roof+u*top,dye.darkened(.24-.17*cos(a+.4)))
+			# Cool shadow at the base, warm reflected light at the eave.
+			if size.y>3.:
+				for j in [-4,-3]: colors[colors.size()+j] = colors[colors.size()+j].lerp(Color("191832"),.47)
+				for j in [-2,-1]: colors[colors.size()+j] = colors[colors.size()+j].lerp(Color("ec987d"),.15*maxf(0.,-cos(a)))
 			var n := vertices.size()
 			vertices.append_array([roof,roof+u*top,roof+v*top])
 			colors.append_array([dye,dye,dye])
@@ -973,7 +977,102 @@ class District:
 		var v := Vector3.FORWARD*length*.5
 		face(p-u-v,p+u-v,p+u+v,p-u+v,dye)
 
+	# One opaque, stationary dusk panorama. The near ridge moves against the
+	# far peaks as the camera crosses the canal and ascends into open air.
+	const BASIN := Vector3(0,0,-150)
+	const SLICES := 64
+	const SUN_ANGLE := -.34
+
+	func sky_point(i: int, radius: float, y: float) -> Vector3:
+		var a := TAU*(i%SLICES)/SLICES
+		return BASIN+Vector3(-radius*cos(a),y,radius*sin(a))
+
+	func dusk(verify: bool):
+		var levels := [-260.,-60.,28.,84.,171.,360.]
+		var shade := ["141329","242046","745987","554785","30265e","161333"]
+		var sun := ["141329","462a51","e37968","ffbc80","975178","161333"]
+		for i in SLICES:
+			var a := sky_point(i,490.,0.)
+			var b := sky_point(i+1,490.,0.)
+			var ca := pow(maxf(0.,cos(TAU*i/SLICES-SUN_ANGLE)),6.)
+			var cb := pow(maxf(0.,cos(TAU*(i+1)/SLICES-SUN_ANGLE)),6.)
+			for band in levels.size()-1:
+				var low := Vector3.UP*float(levels[band])
+				var high := Vector3.UP*float(levels[band+1])
+				var n := vertices.size()
+				face(a+low,b+low,b+high,a+high,Color.WHITE)
+				for k in 4:
+					var layer := band+int(k>=2)
+					colors[n+k] = Color(shade[layer]).lerp(Color(sun[layer]),cb if k in [1,2] else ca)
+			for y in [-260.,360.]:
+				var n := vertices.size()
+				vertices.append_array([BASIN+Vector3.UP*y,a+Vector3.UP*y,b+Vector3.UP*y])
+				var ink := Color(shade[0 if y<0 else 5])
+				colors.append_array([ink,ink,ink])
+				indices.append_array([n,n+1,n+2])
+			for layer in 2:
+				var radius := 378.-112.*layer
+				var left := sky_point(i,radius,-225.)
+				var right := sky_point(i+1,radius,-225.)
+				var n := vertices.size()
+				face(left,right,sky_point(i+1,radius,ridge(i+1,layer)),sky_point(i,radius,ridge(i,layer)),Color("201c3e"))
+				var haze := Color("735681") if layer==0 else Color("413764")
+				colors[n+2] = haze.lerp(Color("bf697a"),.42*cb*(1.-layer))
+				colors[n+3] = haze.lerp(Color("bf697a"),.42*ca*(1.-layer))
+			if i%4==0:
+				var p := sky_point(i,226.,-50.)
+				var h := 87.+18.*cos(i*1.47)
+				pillar(p+Vector3.UP*h*.5,Vector3(13.,h,12.),Color("39315a"),1.3,.74)
+				pillar(p+Vector3.UP*(h+4.),Vector3(9.,8.,8.),Color("685179"),1.,.12)
+		var center := BASIN+Vector3(-442.*cos(SUN_ANGLE),113.,442.*sin(SUN_ANGLE))
+		var tangent := Vector3(sin(SUN_ANGLE),0,cos(SUN_ANGLE))
+		for i in 32:
+			var n := vertices.size()
+			vertices.append(center)
+			colors.append(Color("fff2c5"))
+			for j in [i,i+1]:
+				var a := TAU*float(j)/32.
+				vertices.append(center+27.*(tangent*cos(a)+Vector3.UP*sin(a)))
+				colors.append(Color("ffcb89"))
+			indices.append_array([n,n+1,n+2])
+		if verify:
+			assert(indices.size()/3<1500 and vertices.size()==colors.size())
+			for v in vertices:
+				assert(v.is_finite() and (absf(v.x)>90. or absf(v.z+150.)>190. or v.y < -200. or v.y>300.))
+			for idx in indices: assert(idx>=0 and idx<vertices.size())
+			print("PASS: distant dusk basin, two ridges, closed sky and sun ",indices.size()/3)
+		return bake()
+
+	func ridge(i: int, layer: int) -> float:
+		var a := TAU*(i%SLICES)/SLICES
+		return 48.-33.*layer+13.*sin(5.*a+layer)+9.*cos(13.*a)+11.*sin(21.*a+layer)
+
+	# Backlit street lamps and broken reflections share the road surface.
+	func lamps(verify: bool):
+		var start := vertices.size()
+		for i in 12:
+			var z := -5.-i*8.
+			var light := Color("ffb878") if i%3 else Color("b998ff")
+			pillar(Vector3(-8.88,1.54,z),Vector3(.15,3.5,.15),Color("342947"))
+			pillar(Vector3(-8.88,3.35,z),Vector3(.52,.25,.52),Color("594464"),1.3,.82)
+			pillar(Vector3(-8.88,3.79,z),Vector3(.34,.64,.34),light.lightened(.32),1.,.84)
+			pillar(Vector3(-8.88,4.16,z),Vector3(.58,.16,.58),Color("44355d"),1.,.25)
+			if i in [3,8]: continue # Keep crosswalk stripes clear.
+			for j in 6:
+				var left := Vector3(-7.41,-.006,z-.15*j)
+				var right := left+Vector3.RIGHT*(1.8+.86*cos(j*4.2+i))
+				var width := Vector3.FORWARD*(.033+.02*sin(i+j))
+				var n := vertices.size()
+				face(left,right,right+width,left+width,light.darkened(.35))
+				colors[n+1] = Color("312941")
+				colors[n+2] = colors[n+1]
+		if verify:
+			for i in range(start,vertices.size()):
+				assert(vertices[i].x< -8. or vertices[i].y<0.)
+
+
 	func boulevard(verify: bool):
+		lamps(verify)
 		# The low charge camera faces back across the starting grid.
 		var skyline_start := vertices.size()
 		for i in 10:
@@ -1265,6 +1364,7 @@ func _ready():
 	drill.hide()
 	awakened = not test and FileAccess.file_exists("user://limit.save")
 	add_child(camera)
+	add_child(District.new().dusk(test))
 	for s in 4:
 		var a = point(s*100)
 		var b = point(s*100+100)
