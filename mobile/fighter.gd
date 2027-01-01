@@ -51,6 +51,17 @@ func shape(center: Vector3, size: Vector3, dye: Color, taper := 1., angle := 0.,
 		if i>0 and i<sides-1:
 			indices.append_array([start,j,k,start+sides,k+sides,j+sides])
 
+var expression_mesh: MeshInstance3D
+var expression_offsets := {}
+var focus := 0.
+
+# Bake a single target on the torso. Only the lips, eyes and brows move.
+func set_focus(value: float):
+	var next := clampf(value,0.,1.)
+	if next!=focus:
+		focus = next
+		expression_mesh.set_blend_shape_value(0,focus)
+
 func finish_joint(parent):
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -58,8 +69,21 @@ func finish_joint(parent):
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_COLOR] = shades
 	var surface := ArrayMesh.new()
-	surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var instance := MeshInstance3D.new()
+	if parent==torso:
+		expression_mesh = instance
+		surface.add_blend_shape("Resolve")
+		surface.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		var resolved := points.duplicate()
+		for i in expression_offsets:
+			resolved[i] += expression_offsets[i]
+		expression_offsets.clear()
+		var target := []
+		target.resize(Mesh.ARRAY_MAX)
+		target[Mesh.ARRAY_VERTEX] = resolved
+		surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[target])
+	else:
+		surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	instance.mesh = surface
 	instance.material_override = fabric
 	parent.add_child(instance)
@@ -282,8 +306,14 @@ func portrait(style: int, skin: Color, haircut: int, details: int):
 	for side in [-1,1]:
 		shape(Vector3(side*nose*.25,.758,-.216),Vector3(nose*.25,.009,.012),skin.darkened(.36),.75,side*.12,4)
 	var lip_tint := skin.lerp(Color("401e31"),.51)
+	var mouth := points.size()
 	shape(Vector3(0,.728,-.181),Vector3(lips,.017*fullness,.022),lip_tint,.87,0.,8)
+	var lower := points.size()
 	shape(Vector3(0,.717,-.18),Vector3(lips*.82,.014*fullness,.021),skin.lerp(Color("dc877b"),.34),.79,0.,8)
+	for i in range(mouth,points.size()):
+		var edge := pow(absf(points[i].x)*2./lips,2.)
+		points[i].y += .004*edge
+		expression_offsets[i] = Vector3(0,(-.008 if i>=lower else .002)-.009*edge,-.002)
 	for side in [-1,1]:
 		# Rounded ear and contrasting inner fold.
 		contour([[Vector3(side*cheek*.966,.765,.003),.017,.024,.18],
@@ -291,12 +321,19 @@ func portrait(style: int, skin: Color, haircut: int, details: int):
 			[Vector3(side*cheek*.977,.853,.004),.020,.024,.09]],skin,6)
 		shape(Vector3(side*cheek*1.075,.815,-.018),Vector3(.016,.039,.017),skin.darkened(.18),.68,side*.12,4)
 		# Tapered eye silhouette and thin dark lash line. Iris inset rather than protruding.
+		var eye := points.size()
 		var eye_center := Vector3(side*gap,.838,-.174)
 		shape(eye_center,Vector3(.102,.040,.043),hair.lerp(skin,.19),.77,side*.09,6)
 		shape(eye_center+Vector3(0,0,-.017),Vector3(.084,.028,.021),Color("fff0da"),.72,side*.09,8)
 		shape(Vector3(side*gap,.84,-.202),Vector3(.033,.032,.014),hair,1.,0.,6)
 		shape(Vector3(side*gap-.006,.846,-.211),Vector3(.009,.008,.003),Color.WHITE,1.,0.,4)
-		shape(Vector3(side*gap,.873,-.176),Vector3(.109,.016 if female else .020,.034),hair,.72,side*(.115+.036*(style%3)),6)
+		for i in range(eye,points.size()):
+			var delta := points[i]-eye_center
+			expression_offsets[i] = Vector3(0,-.24*delta.y+.105*side*delta.x,0)
+		var brow := points.size()
+		shape(Vector3(side*gap,.883,-.176),Vector3(.109,.016 if female else .020,.034),hair,.72,side*(.035+.036*(style%3)),6)
+		for i in range(brow,points.size()):
+			expression_offsets[i] = Vector3(0,-.013+.20*(points[i].x*side-gap),-.003)
 	var first := points.size()
 	crown(haircut,w,hair)
 	texture_hair(first,details/243,haircut,w,hair)
@@ -306,6 +343,22 @@ var physique := 0
 var female := false
 var stature := 0
 var rise := 0.
+
+# Follow the octagonal shell instead of bridging the ribs with a flat bar.
+func harness(side: int):
+	var start := points.size()
+	for row in [[.065,.222,.164,0.],[.099,.218,.155,0.],[.2,.207,.148,0.],
+			[.29,.233,.168,0.],[.34,.248,.177,0.],[.46,.268,.180,.008],[.55,.28,.168,0.]]:
+		for edge in [-1,0,1]:
+			var x: float = (row[0]-.327)*.64+.04*edge
+			var u: float = absf(x)/row[1]
+			var depth: float = row[2]*minf(1.-.414*u,2.414*(1.-u))
+			points.append(Vector3(x,row[0],row[3]+side*(depth+.023)))
+			shades.append(INK if edge==0 else PLATE)
+		var k := points.size()-3
+		if k>start:
+			for j in [k,k+1]:
+				indices.append_array([j-3,j-2,j,j,j-2,j+1])
 
 func build(color, style := 0, appearance := -1):
 	tint = Color(color)
@@ -343,14 +396,14 @@ func build(color, style := 0, appearance := -1):
 		[Vector3(0,.065,0),.222,.164,.08],
 		[Vector3(0,.099,0),.218,.155,.22]],tint.darkened(.34),8)
 	# Narrow raised zipper follows the jacket's front profile; no extra surface.
-	for seam in [[.143,.22,-.159],[.374,.24,-.18]]:
+	for seam in [[.143,.22,-.159],[.374,.24,-.175]]:
 		shape(Vector3(0,seam[0],seam[2]),Vector3(.019,seam[1],.018),canvas,.92,0.,6)
 	# Cross-body webbing and a folded hood over the back of the jacket.
 	for side in [-1,1]:
-		shape(Vector3(0,.327,side*.17),Vector3(.082,.61,.046),INK,1.,-.68)
+		harness(side)
 		shape(Vector3(side*.09,.49,-.185),Vector3(.014,.18,.018),canvas,1.,side*.1)
-	shape(Vector3(-.118,.211,.186),Vector3(.23,.154,.12),PLATE,1.,-.14)
-	shape(Vector3(-.118,.242,.244),Vector3(.191,.051,.018),canvas,1.,-.14)
+	shape(Vector3(-.118,.211,.167),Vector3(.23,.154,.12),PLATE,.85,-.14)
+	shape(Vector3(-.118,.242,.227),Vector3(.191,.051,.018),canvas,1.,-.14)
 	shape(Vector3(0,.52,.154),Vector3(.47,.205,.255),tint.darkened(.3),.44)
 	shape(Vector3(0,.59,.052),Vector3(.50,.113,.414),tint.lightened(.17),.94)
 	# Shape the clothing around the same skeleton. Keep head and joint anchors intact.
@@ -548,6 +601,7 @@ func finish_pose(seconds: float, ground: float):
 	var breath := sin(2.45*seconds+2.2*(1.-exp(-seconds*1.7))+lane_phase)
 	var flex := landing*.38+lean*(.06+tired*(.16+.024*breath))
 	var fold := landing*.2+lean*(.045+.49*tired+(.016+.055*tired)*breath)
+	set_focus(tired*(.64+.17*breath)+.16*landing)
 	position.y = ground+.07+.86*cos(flex)
 	torso.rotation.x = -fold
 	for side in 2:
@@ -674,6 +728,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		kick_power -= .42*smoothstep(220.,276.,d)*(1.-smoothstep(285.,298.,d))*effort
 	elif d>313.:
 		drag = smoothstep(313.,365.,d)*(1.-smoothstep(379.,395.,d))*effort
+	set_focus(.35*moving+.44*winded+.32*support+.28*wet+.39*drag+.65*burst)
 	position.x += .34*sin(arc)*cruise
 	rotation.y = -atan2(path.x+.097*cos(arc),-path.z)*cruise
 	rotation.x = tilt
@@ -816,6 +871,7 @@ func set_position_pose(seconds: float, release: float, power: int):
 	var weight := smoothstep(0.,1.,seconds)*(1.-smoothstep(0.,.38,release))
 	if weight<=0.: return
 	var tension := .48+.14*power+.07*sin(seconds*4.+lane_phase)+.13*smoothstep(9.,10.,seconds)
+	set_focus(weight*tension)
 	var hips := .82-.24*tension
 	position.y = lerpf(position.y,hips,weight)
 	torso.rotation.x = lerpf(torso.rotation.x,-.48-.44*tension,weight)
