@@ -86,8 +86,19 @@ func contour(rows: Array, dye: Color, sides: int):
 		indices.append_array([start,start+i,start+i+1,top,top+i+1,top+i])
 
 func curl(p: Vector3, r: float, dye: Color):
-	contour([[p-Vector3.UP*r*.82,r*.52,r*.52,.16],[p,r,r,.06],
-		[p+Vector3.UP*r*.78,r*.56,r*.56,0.]],dye,5)
+	# Break up the outline without randomizing replays or adding geometry.
+	var phase := 37.*p.x+53.*p.z+21.*p.y
+	var angle := sin(phase)
+	var drift := Vector3(angle,0,cos(phase))*r*.29
+	var height := r*(.86+.17*cos(phase))
+	var first := points.size()
+	contour([[p-Vector3.UP*height*.88,r*.48,r*.48,.22],[p,r,r,.08],
+		[p+drift+Vector3.UP*height,r*.47,r*.51,0.]],dye,5)
+	var turn := Basis(Vector3.UP,angle)
+	for i in range(first,first+15):
+		points[i] = p+turn*(points[i]-p)
+		if i>=first+10:
+			shades[i] = shades[i].lightened(.055+.037*angle)
 
 func crown(style: int, w: float, hair: Color):
 	var fade := style==2
@@ -99,15 +110,15 @@ func crown(style: int, w: float, hair: Color):
 		0: # Short coils over tapered temples.
 			for i in 13:
 				var a := TAU*i/13.
-				curl(Vector3(.16*sin(a),1.018+.014*sin(4.*i),.162*cos(a)),.071,hair.lightened(.038*(i%3)))
+				curl(Vector3(.16*sin(a),1.003+.028*sin(4.*i),.162*cos(a)),.071,hair.lightened(.038*(i%3)))
 			for i in 6:
-				curl(Vector3(.084*sin(i*1.047),1.06,.084*cos(i*1.047)),.076,hair.lightened(.04))
+				curl(Vector3(.084*sin(i*1.047),1.06+.017*cos(i*2.),.084*cos(i*1.047)),.076,hair.lightened(.04))
 		1: # Rounded afro with a scalloped edge.
 			contour([[Vector3(0,.919,.032),.24,.21,.16],[Vector3(0,1.04,.035),.298,.267,.05],
 				[Vector3(0,1.161,.035),.208,.188,0.],[Vector3(0,1.213,.035),.094,.082,0.]],hair.lightened(.04),12)
 			for i in 15:
 				var a := TAU*i/15.
-				curl(Vector3(.256*sin(a),1.022+.027*cos(i*4.),.216*cos(a)+.035),.078,hair.lightened(.027*(i%4)))
+				curl(Vector3(.256*sin(a),1.063+.054*cos(i*4.),.235*cos(a)+.035),.089,hair.lightened(.027*(i%4)))
 		2: # Low fade with a short curved part.
 			for i in 5:
 				shape(Vector3(.103,.971+.011*sin(.65*i),-.121+.029*i),Vector3(.014,.014,.038),Color("996d57"),1.,0.,4)
@@ -115,16 +126,20 @@ func crown(style: int, w: float, hair: Color):
 			for i in 14:
 				var a := TAU*i/14.
 				var v := Vector3(sin(a),0,cos(a))
-				var y := .72+.049*cos(i*3.)+.234*smoothstep(.05,.92,-v.z)
-				contour([[v*.22+Vector3(.026*sin(i),y,.012),.022,.024,.19],
-					[v*.2+Vector3(0,.952,.006),.042,.043,.04],
-					[v*.122+Vector3(0,1.042,0),.048,.051,0.]],hair.lightened(.025*(i%4)),6)
+				var across := Vector3(v.z,0,-v.x)
+				var y := .676+.066*cos(i*3.)+.277*smoothstep(.16,.88,-v.z)
+				var tip := v*.241+across*(.043*sin(i*5.))+Vector3(0,y,.012)
+				var root := v*.198+Vector3(0,.976,.006)
+				var bend := tip.lerp(root,.52)+v*.022-across*(.019*cos(i*3.))
+				contour([[tip,.014,.017,.18],[bend,.032,.033,.08],
+					[root,.05,.052,0.],[v*.106+Vector3(0,1.052+.018*sin(3.*i),0),.055,.059,.06]],
+					hair.lightened(.043*(i%4)),4)
 		4: # Raised braided rows follow the scalp into a gathered tail.
 			for row in range(-3,4):
 				for j in 9:
 					var a := .08+j*.35
 					var x := row*.052*(1.-.43*maxf(0.,-cos(a)))
-					var p := Vector3(x+.006*(1 if j%2 else -1),.944+.098*sin(a)-.003*row*row,-.179*cos(a)+.012)
+					var p := Vector3(x+.006*(1 if j%2 else -1),.944+.098*sin(a)-.003*row*row,-.186*cos(a)*(1.-.034*row*row)+.012)
 					shape(p,Vector3(.053,.056,.084),hair.lightened(.037 if j%2 else .079),.78,.25 if j%2 else -.25,4)
 			for j in 6:
 				curl(Vector3(.014*sin(j*3.),.95-.044*j,.203+.014*j),.064-.004*j,hair.lightened(.046))
@@ -133,21 +148,21 @@ func crown(style: int, w: float, hair: Color):
 				var p := Vector3(side*.157,1.064,.045)
 				curl(p,.135,hair.lightened(.04))
 				for j in 8:
-					curl(p+Vector3(.096*sin(j*.785),.038*cos(j*3.),.09*cos(j*.785)),.071,hair.lightened(.038*(j%3)))
+					curl(p+Vector3(.096*sin(j*.785),.059*cos(j*3.+side*.62),.09*cos(j*.785)),.071,hair.lightened(.038*(j%3)))
 
 		6: # Straight jaw-length bob, open at the eyes.
 			for i in range(-5,6):
 				var a := i*.42
 				var v := Vector3(sin(a),0,cos(a))
-				contour([[v*.204+Vector3(0,.683+.007*absi(i),0),.059,.049,.1],
+				contour([[v*.194+Vector3(0,.655+.009*absi(i)+.012*cos(i*3.),0),.043,.034,.1],
 					[v*.194+Vector3(0,.9,0),.068,.06,.08],
 					[v*.115+Vector3(0,1.023,0),.069,.082,0.]],hair.lightened(.023*((i+6)%4)),6)
 		7: # Side sweep with tapered layers.
 			for i in 8:
 				var z := -.17+i*.044
-				contour([[Vector3(.191,.877+.01*i,z),.019,.025,.1],
+				contour([[Vector3(.202,.853+.012*i+.021*sin(i*2.),z),.019,.025,.1],
 					[Vector3(.122,1.005,z),.097,.046,.04],
-					[Vector3(-.044,1.063+.033*sin(i*.48),z+.018),.139,.041,0.]],hair.lightened(.027*(i%4)),6)
+					[Vector3(-.055,1.041+.055*sin(i*.48),z+.018),.09,.041,0.]],hair.lightened(.027*(i%4)),6)
 		8: # Loose waves framing the cheekbones.
 			for i in range(-4,5):
 				var a := i*.53
@@ -167,7 +182,7 @@ func crown(style: int, w: float, hair: Color):
 		10: # High tied ponytail swept behind the collar.
 			shape(Vector3(0,1.015,.158),Vector3(.149,.134,.14),PLATE)
 			for i in range(-2,3):
-				contour([[Vector3(i*.037,.711+.019*i,.382),.019,.023,.1],
+				contour([[Vector3(i*.037+.045,.69+.021*i+.02*cos(3.*i),.411+.024*sin(i)),.019,.023,.1],
 					[Vector3(i*.049,.928,.303),.046,.054,.05],
 					[Vector3(i*.032,1.056,.24),.05,.084,0.],
 					[Vector3(i*.016,1.077,.172),.034,.057,0.]],hair.lightened(.028*(i+2)),6)
