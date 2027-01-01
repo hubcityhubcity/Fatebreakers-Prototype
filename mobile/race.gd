@@ -3194,14 +3194,27 @@ func check_finish_pose():
 				var foot = f.limbs[i][4]
 				assert(foot.to_global(Vector3(0,-.07,0)).distance_to(feet[i])<.0001)
 				assert(foot.global_basis.is_equal_approx(Basis.IDENTITY))
+				var boot = foot.get_child(0)
+				var contacts := 0
+				for v in boot.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					var delta: Vector3 = boot.to_global(v)-point(400.)
+					var clearance := delta.y+.35*delta.z
+					assert(clearance>-.0001)
+					if absf(clearance)<.0001: contacts += 1
+				assert(contacts==8)
 			if tick==14: assert(f.position.y<point(400.).y+.89)
 			if tick==42: assert(f.torso.rotation.x<-.43)
 			if tick==90:
 				if reference!=Transform3D.IDENTITY: assert(reference==f.torso.global_transform)
 				reference=f.torso.global_transform
 			if tick>=360: assert(absf(f.torso.rotation.x)<.07)
+		f.position = point(150.)
+		f.pose(150.,0.)
+		for leg in f.limbs:
+			assert(leg[4].get_child(0).transform==Transform3D.IDENTITY)
 	apply_look(0)
 	render_race()
+	print("PASS: both outsoles follow the finish slope and reset on seek")
 	print("PASS: staggered finishes, both models, planted soles, settling and reverse seek")
 
 func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vector2.ZERO, launch := Vector2i(-1,0), clip_index := -1):
