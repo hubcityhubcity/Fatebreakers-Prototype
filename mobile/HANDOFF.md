@@ -546,3 +546,16 @@ Through 3b4067cf81fb749ac753dd2ba0ce22074b62111a. Added approach crouch and wall
 112 headless passes (44 main, 48 touch, 20 recovery). Fixed the test to measure the sole instead of ankle and to reacquire the rig after appearance swaps. 6012 transition samples across both models and three heights, 1212 reverse seeks. Additional six-lane sweep passed. Sampled palm drift at the rim below .000007 world units. Joint checks do not establish full mesh clearance or rendered quality. Six simultaneous transition poses, nine batches of 300, headless median 144.5 to 235.8 microseconds. Phone performance unknown.
 
 Next work on flight. Keep the approach and landing decks aligned to point(), offset in open air with a continuous trajectory and orient along its tangent. Revisit gate positions, camera, Overdrive trails, visibility and flight assertions. Derive skill from recorded data or explicitly persist it with backward compatibility. Retain the baseline Graphics Test and profiles. No new APK until both systems integrated. Then verify, save and retrieve exact Library bytes and request combined S21 FE feedback.
+
+## Android 0.57 | 2026-12-31
+
+[Fatebreakers-0.57-debug.apk](https://chatgpt.com/library?file_id=libfile_fde3_f-f7228a3405e88191933108bedeb0eed8_ff42dff4b4d081919d9fd54f2d291234&account_id=personal)
+Library ID libfile_fde3_f-f7228a3405e88191933108bedeb0eed8_ff42dff4b4d081919d9fd54f2d291234
+SHA256 f3470f94f664e4a9b25b883f72e2952e936677b022517a6c2a09e2468c737fe3
+27829965 bytes. Source through f014858e0352d09d520e87b6fe6b55889f30ba83. Separate trial57 debug installation. Keep prior app and transfer before racing. Clips stay with the old install.
+
+Combined prototype includes both wall increments above. The flight corridor between decks now bends laterally and accelerates into two drops (7.7 and 8.7 world units) with a 24.7 unit climb between. Pitch and yaw follow the route, with banking, asymmetric reach, swept arms on dives, more novice corrections and stronger elite climbs. Agility retains its existing race effect. Clip v11 captures rank for replay after retraining. Versions 1–10 use novice flight. Profile format, charge and scoring remain unchanged. Camera, gates and boost trails follow the new path. Initial clearance test found a marker blocking the camera. Lowered beacons along the flight route.
+
+113 clean headless passes (45 main, 48 touch, 20 recovery), including six lanes, both models at ranks 0/5/10, 6006 flight poses, 1506 reverse checks, landing deck ankle clearance, wall transitions and contacts. Additional full race with 193 reverse camera/wrist checks at saved rank 10 after resetting live rank. Eleven alternating 300-step six-flyer batches measured median 317.6 vs 419.6 microseconds for old vs new path and poses on a busy headless host. No GPU or phone FPS claim. Godot 4.8 stable, JDK21, SDK36, build tools 36.1.0. Verified ARM64, launcher, landscape, compiled assets, archive, alignment and v2/v3 signatures. Retrieved Library copy matched byte for byte.
+
+Pending William's S21 FE installation, visual judgment on catch, mantle, dive and flight, first and immediate repeat Graphics Test. Retain provisional timing pending practice feedback. Next review full mesh clearance and perceived speed, camera visibility in separated fields and device feedback. Continue broader roadmap. No public release.
