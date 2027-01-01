@@ -484,7 +484,7 @@ func setup_course(hud):
 		if d==140 or d==200:
 			box(gates,Vector3(16,.12,.4),point(d)+Vector3.UP*.12,"ffb045")
 	for marker in gates.get_children():
-		var d = roundi(-marker.position.z)
+		var d = roundi(100.+100.*(-marker.position.z-100.)/FighterRig.WALL_DEPTH)
 		marker.set_meta("distance",d)
 		marker.set_meta("offset",marker.position-point(d))
 	hud.add_child(course)
@@ -924,7 +924,7 @@ func stage_marks(track, stage, length):
 		var surface = marks.mesh.surface_get_arrays(0)
 		var vertices = surface[Mesh.ARRAY_VERTEX]
 		var tri_count = surface[Mesh.ARRAY_INDEX].size()/3
-		assert(tri_count==10 and tri_count*transforms.size()+1344<12*transforms.size())
+		assert(tri_count==10 and tri_count*transforms.size()+672<12*transforms.size())
 		for frame in transforms:
 			var low = frame*vertices[0]
 			var high = frame*vertices[2]
@@ -933,7 +933,7 @@ func stage_marks(track, stage, length):
 			assert(low.z>frame.origin.z and high.z<frame.origin.z)
 			assert((frame*vertices[6]).y<.06)
 			rung_frames.append(track.global_transform*frame)
-		print("PASS: cliff clearance, grip coverage and climb triangles ",tri_count*transforms.size()+1344)
+		print("PASS: cliff clearance, grip coverage and climb triangles ",tri_count*transforms.size()+672)
 	marks.instance_count = transforms.size()
 	for i in transforms.size(): marks.set_instance_transform(i,transforms[i])
 	var group = MultiMeshInstance3D.new()
@@ -1048,10 +1048,11 @@ class District:
 			assert(vertices.size()>first+3000)
 
 	func build(stage: int, origin: Vector3, rise: float, checks: Array, verify: bool):
+		var depth := FighterRig.WALL_DEPTH if stage==1 else 100.
 		var accent := Color(["f6ae72","c29aff","71e5d5","ffd783"][stage])
 		# Keep silhouettes across the lanes from the tracking camera.
 		for i in 20:
-			var p := origin+Vector3(-13.-2.*sin(i*1.7),rise*(i+.5)/20.,-5.*(i+.5))
+			var p := origin+Vector3(-13.-2.*sin(i*1.7),rise*(i+.5)/20.,-depth*(i+.5)/20.)
 			var h := 3.+2.*sin(i*2.37+stage)
 			match stage:
 				0: # Terraced city, lit windows and rooftop transmitters.
@@ -1090,16 +1091,16 @@ class District:
 		# Camera-side ledges stay below track level.
 		for side in [-1,1]:
 			for i in 25:
-				var edge := origin+Vector3(side*8.38,rise*i/25.,-4.*i-2.)
+				var edge := origin+Vector3(side*8.38,rise*i/25.,-depth*(i+.5)/25.)
 				if verify and side==1:
-					checks.append(AABB(edge-Vector3(.38,2.375,1.98),Vector3(.76,2.42,3.96)))
+					checks.append(AABB(edge-Vector3(.38,2.375,depth*.0198),Vector3(.76,2.42,depth*.0396)))
 				if stage==3:
 					# Pointed, suspended gold markers. Leave open air between pairs.
 					pillar(edge-Vector3.UP*.84,Vector3(.55,1.6,.85),Color("675091"),.04,1.)
 					pillar(edge,Vector3(.62,.08,2.4 if i%5==0 else 1.1),accent)
 					continue
-				pillar(edge-Vector3.UP*1.2,Vector3(.76,2.35,3.96),Color("453667"),.6,1.)
-				pillar(edge,Vector3(.73,.09,3.64),accent)
+				pillar(edge-Vector3.UP*1.2,Vector3(.76,2.35,depth*.0396),Color("453667"),.6,1.)
+				pillar(edge,Vector3(.73,.09,depth*.0364),accent)
 		if stage==2:
 			pillar(origin+Vector3(-17,-.21,-50),Vector3(18,.4,100),Color("146286"))
 		if verify:
@@ -1126,7 +1127,7 @@ class District:
 				assert(vertices.size()-start==80)
 				for i in range(start,vertices.size(),4):
 					var mid := (vertices[i]+vertices[i+2])*.5
-					assert(mid.z>=-305. or mid.z<=-390.)
+					assert(mid.z>=origin.z-5. or mid.z<=origin.z-90.)
 					assert(absf(mid.y-origin.y+(mid.z-origin.z)*.35)<.32)
 				print("PASS: open flight span, rooftop clearance and landing pads")
 		for boundary in (2 if stage==3 else 1):
@@ -1158,14 +1159,14 @@ class District:
 
 # Track-local relief stays below the lane dividers. Keep the grip tops
 # aligned with the existing contact plane and bury their bases in stone.
-const ROCK_ROWS = 56
+const ROCK_ROWS = 28
 const ROCK_COLS = 12
 func stone_corner(col: int, row: int, length: float) -> Vector3:
 	var x := -8.+16.*col/ROCK_COLS
 	var z := length*(.5-float(row)/ROCK_ROWS)
 	var phase := col*2.61+row*1.87
 	if col>0 and col<ROCK_COLS: x += .29*sin(phase)
-	if row>0 and row<ROCK_ROWS: z += .42*cos(phase*1.71)
+	if row>0 and row<ROCK_ROWS: z += .32*cos(phase*1.71)
 	return Vector3(x,.084+.014*sin(phase*2.31),z)
 
 func build_cliff(track, length: float):
@@ -1188,7 +1189,7 @@ func build_cliff(track, length: float):
 		for v in rock.vertices:
 			assert(v.is_finite() and absf(v.x)<=8. and absf(v.z)<=length*.5)
 			assert(v.y>.06 and v.y<.1)
-		assert(rock.indices.size()/3==1344)
+		assert(rock.indices.size()/3==672)
 
 func grip_mesh() -> ArrayMesh:
 	var grip := District.new()
@@ -1254,7 +1255,9 @@ func water_light(meter: float):
 	glints.rotation.y = .0024*sin(meter*.35)
 
 func point(d):
-	return Vector3(0,clampf(d-100,0,100)*FighterRig.SLOPE+maxf(0,d-300)*0.35,-d)
+	var fraction := clampf((d-100.)*.01,0.,1.)
+	return Vector3(0,fraction*FighterRig.WALL_RISE+maxf(0,d-300)*.35,
+		-d+fraction*(100.-FighterRig.WALL_DEPTH))
 
 func _ready():
 	drill.hide()
@@ -1269,7 +1272,7 @@ func _ready():
 		if s in [0,3]: continue
 		var track = box(self,Vector3(16,.2,a.distance_to(b)),(a+b)/2-Vector3.UP*.11,["29224d","483370","105477","382868"][s])
 		if s in [1,2]: track.mesh.size.y = .12 # Recess the backing slab to avoid depth flicker.
-		track.rotation.x = atan2(b.y-a.y,100)
+		track.rotation.x = atan2(b.y-a.y,a.z-b.z)
 		stage_marks(track,s,a.distance_to(b))
 		for lane in 7:
 			box(track,Vector3(.045,.02,a.distance_to(b)),Vector3((lane-3)*2.5,.11,0),"8270c5")
@@ -1381,7 +1384,7 @@ func _ready():
 			for racer in fighters:
 				assert(camera.is_position_in_frustum(racer.global_position))
 				for ledge in ledge_bounds:
-					if absf(ledge.get_center().z+meter)<18.:
+					if absf(ledge.get_center().z-point(meter).z)<18.:
 						assert(ledge.intersects_segment(camera.position,racer.global_position)==null)
 		assert(ledge_bounds.size()==100 and district_triangles.size()==4)
 		assert(district_triangles.max()<6000)
@@ -1422,7 +1425,7 @@ func _ready():
 						var uv = camera.unproject_position(body)/get_viewport().get_visible_rect().size
 						assert(uv.x>.1 and uv.x<.9 and uv.y>.24 and uv.y<.76)
 						for ledge in ledge_bounds:
-							if absf(ledge.get_center().z+center)<18.:
+							if absf(ledge.get_center().z-point(center).z)<18.:
 								assert(ledge.intersects_segment(camera.position,body)==null)
 		for gate in [140.,200.,240.,300.,310.,370.,400.]:
 			render_race([gate,gate-7.,gate+.1,gate-1.,gate+6.,gate-3.],0.)
@@ -1462,12 +1465,22 @@ func _ready():
 		assert(camera.global_transform.is_equal_approx(saved_view))
 		assert(runner.limbs[0][3].global_transform.is_equal_approx(saved_wrist))
 		print("PASS: six-lane flight continuity, bank, touchdown and camera seek")
+		var wall_vector: Vector3 = point(200.)-point(100.)
+		assert(wall_vector.normalized().y>.99)
+		assert(rung_frames.size()==60*6)
+		for meter in [104.,124.,146.,168.,192.]:
+			render_race([meter,meter,meter,meter,meter,meter],0.)
+			assert(camera.position.z>point(meter).z+5.)
+			for f in fighters:
+				assert(f.torso.global_basis.y.dot(Vector3.UP)>.96)
+				assert((-f.torso.global_basis.z).dot(Vector3.FORWARD)>.96)
+		print("PASS: steep wall, exposed camera, six upright wall-facing torsos")
 		# Compare world-space contact against the transforms sent to the renderer.
-		for row in [5,6,67,68,133,134]:
+		for row in [5,6,27,28,55,56]:
 			var hand_side = row%2
 			for offset in [-.35,0.,.35]:
 				var along = (row+.5)*FighterRig.RUNG-.50+offset
-				var at = 100.+along/sqrt(1.+FighterRig.SLOPE*FighterRig.SLOPE)
+				var at = 100.+along/FighterRig.WALL_RATE
 				render_race([at,at,at,at,at,at],0.)
 				for index in 6:
 					var lane = [2,0,1,3,4,5][index]
@@ -1482,7 +1495,7 @@ func _ready():
 		var planted = runner.limbs[1][4].global_transform
 		render_race(sample,0.)
 		assert(runner.limbs[1][4].rotation.x==0.)
-		var again = 100.+(134.5*FighterRig.RUNG-.15)/sqrt(1.+FighterRig.SLOPE*FighterRig.SLOPE)
+		var again = 100.+(56.5*FighterRig.RUNG-.15)/FighterRig.WALL_RATE
 		render_race([again,again,again,again,again,again],0.)
 		assert(planted.is_equal_approx(runner.limbs[1][4].global_transform))
 		print("PASS: 216 hand and foot contacts across six lanes, ankle reset and seek")
@@ -1495,9 +1508,9 @@ func _ready():
 			var at = 220.+tick*.05
 			render_race([at,at,at,at,at,at],0.)
 			for swimmer in fighters:
-				assert(swimmer.foam.visible and swimmer.foam.position.y==70.)
+				assert(swimmer.foam.visible and swimmer.foam.position.y==FighterRig.WALL_RISE)
 			for side in 2:
-				var height = runner.limbs[side][3].to_global(Vector3(0,-.35,0)).y-70.
+				var height = runner.limbs[side][3].to_global(Vector3(0,-.35,0)).y-FighterRig.WALL_RISE
 				highs[side] = maxf(highs[side],height)
 				lows[side] = minf(lows[side],height)
 				var splash = runner.foam_centers[side*10+7]
@@ -3043,7 +3056,8 @@ func show_drive(d: float, clock: Vector2, remaining: float):
 	var flight := smoothstep(299.,305.,d)
 	var length := (2.9+flight*1.4+1.2*punch)*smoothstep(0.,.22,age)
 	var center: Vector3 = point(d)
-	var pitch := atan2(center.y-point(maxf(0.,d-1.)).y,1.)
+	var tangent: Vector3 = center-point(maxf(0.,d-1.))
+	var pitch := atan2(tangent.y,-tangent.z)
 	# Expanding segmented pressure ring normal to the direction of travel.
 	var ring := Basis(Vector3.RIGHT,pitch)
 	for i in (16 if punch>.001 else 0):
@@ -3096,6 +3110,11 @@ func track_field(positions):
 	var azimuth := .91+.18*sin(meter*.042)+.68*side_view+.65*finish_view
 	var radius := 14.-1.5*side_view
 	var height := 9.8+1.8*finish_view
+	# Track from the exposed side of the wall and lift over the lip.
+	var wall := smoothstep(87.,104.,meter)*(1.-smoothstep(192.,210.,meter))
+	azimuth = lerpf(azimuth,.58+.18*sin(.068*meter),wall)
+	height = lerpf(height,2.4+5.*smoothstep(183.,199.,meter),wall)
+	radius = lerpf(radius,11.,wall)
 	var focus: Vector3 = point(meter+1.6)+Vector3.UP*1.45
 	var anchor: Vector3 = point(meter)
 	if weight>0.:
@@ -3266,10 +3285,10 @@ func check_heights():
 		var top = f.torso.get_child(0).mesh.get_aabb().end.y
 		if index==0: base_top=top
 		assert(absf(top-base_top-[0.,-.065,.065][index])<.001)
-		for row in [5,6,67,68,133,134]:
+		for row in [5,6,27,28,55,56]:
 			var side = row%2
 			for offset in [-.36,0.,.36]:
-				var at = 100.+((row+.5)*f.RUNG-.50+offset)/sqrt(1.+f.SLOPE*f.SLOPE)
+				var at = 100.+((row+.5)*f.RUNG-.50+offset)/f.WALL_RATE
 				f.position = point(at)
 				f.position.x = rung_frames[row*6+2].origin.x
 				f.pose(at,0.)
