@@ -652,3 +652,16 @@ Move the camera closer along the player's sightline in road, channel and flight 
 Split hand spray from wake calculations, reused transforms and initialized static droplet colors once. All 58,680 sampled foam centers matched 0.61. Twelve alternating headless 600-pose swimming batches across six rigs without earned tabs gave median 75.83 to 58.87 microseconds per pose after export and 235.75 to 229.99 under load. Rendering excluded. No GPU or phone speed claim.
 
 Final isolated 119 passes (51 main, 48 touch, 20 recovery), no errors or warnings, including 1602 pack shots across both models plus reverse seeks. Godot 4.8 matching templates, SDK 36, Java 21, build tools 36.1.0. Verified v2/v3 signatures, archive, 16 KB ZIP alignment, ARM64, launcher, landscape and compiled project assets. ADB daemon unavailable. Physical S21 FE install, readability and unrecorded Graphics Test pending. Next add course scenery and lighting detail under existing camera and geometry constraints. Preserve later power-linked awakening and UI plans.
+
+## Android 0.63 | 2027-01-01 | Dusk basin
+
+Fatebreakers-0.63-debug.apk (27846349 bytes), com.hubcitygames.fatebreakers.trial63 version 63. Source through 80aae8040caf20b93df1f61cba992785d855f827.
+SHA-256 0b65e1e6dd40625e728ad98b050d632196e94535a0508873a52776cdc1e338a7
+Library libfile_fde3_f-b1dda576f4488191aacad3c8dabc6107_ff42dff4b4d081919d9fd54f2d291234, backing file_00000000aec8920997136ccda5006d16, version 0.
+https://chatgpt.com/library?file_id=libfile_fde3_f-b1dda576f4488191aacad3c8dabc6107_ff42dff4b4d081919d9fd54f2d291234&account_id=personal
+
+Retrieved the Library file and compared every byte and SHA-256 to the signed export. Separate debug key and install. Keep old install for clips and use TRANSFER on the empty profile before racing.
+
+Added one static panorama with two parallax ridges, spires and a warm sun. Baked cool base shadows and warm upper accents into tall structures, added 12 road lamps and broken painted reflections clear of crosswalks. No dynamic lighting or new per-frame scripts. Road triangles 4684 to 5380, remaining districts unchanged at 3702, 4044, 5436. Separate sky 1440. In 31 alternating headless samples after three warmups per version, median one-time construction and disposal of four District meshes plus the new sky when present went from 15.551 to 20.887 ms in isolation (28.861 to 37.894 under load). Rendering excluded.
+
+Godot 4.8 stable with matching templates, SDK 36, build tools 36.1.0 and Java 21. All 120 checks passed without errors or warnings (52 main, 48 touch, 20 recovery), including both models, camera clearance, reverse seeks, launch and replay. APK v2/v3 signatures, 16 KB ZIP alignment, archive, ARM64, launcher, landscape and compiled project assets verified. ADB unavailable. No phone or rendered frame verification. Check sky seams, lamp shimmer, player contrast during flight and Graphics Test first/repeat on S21 FE. Next focus on the original power-linked awakening effect, preserving player readability, then UI. Keep the broader roadmap.
