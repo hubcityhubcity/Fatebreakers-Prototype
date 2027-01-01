@@ -488,6 +488,69 @@ func finish_pose(seconds: float, ground: float):
 	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
 	scarf.rotation.x = .24+lean*(.64+.06*breath)+.17*landing
 
+# Use the same distance clock as the race and clips. Angles below are
+# measured in world space so a planted wrist survives the torso pivot.
+func wall_transition(d: float, surface: Vector3):
+	var entering := d<150.
+	var weight := smoothstep(97.,99.25,d)*(1.-smoothstep(100.65,102.,d)) if entering else smoothstep(197.,198.35,d)*(1.-smoothstep(201.,202.,d))
+	var slope := atan(SLOPE)
+	var normal := Vector3.UP.rotated(Vector3.RIGHT,slope)
+	var along := Vector3.FORWARD.rotated(Vector3.RIGHT,slope)
+	var base := surface
+	base.z += minf(d-100.,0.) if entering else maxf(d-200.,0.)
+	base -= along*WALL_RATE*(maxf(d-100.,0.) if entering else minf(d-200.,0.))
+	var catch := smoothstep(98.5,100.8,d)
+	var press := smoothstep(198.35,199.75,d)
+	var vault := smoothstep(199.55,201.25,d)
+	var dive := smoothstep(200.,202.,d)
+	var chest := -.23
+	var hip := base+Vector3(0,.75+.31*catch,.79-.085*catch)
+	if entering:
+		hip.z += 1.5*(1.-smoothstep(97.,99.25,d))
+	else:
+		hip = base+Vector3(0,-.81+.84*press+.46*vault-.43*dive,.65-.08*press-1.99*vault)
+		chest = -.19-.41*press-1.02*vault
+	var old_axis := rotation.x
+	var old_chest: float = old_axis+torso.rotation.x
+	var axis := lerpf(old_axis,0. if entering else -1.54*vault,weight)
+	position = position.lerp(hip,weight)
+	rotation.x = axis
+	torso.rotation.x = lerpf(old_chest,chest,weight)-axis
+	torso.rotation.y *= 1.-weight
+	scarf.position = torso.transform*Vector3(0,.61+rise,.21)
+	for side in 2:
+		var joints: Array = limbs[side]
+		var hand := base+Vector3(0,.10,.09)
+		var foot := base+Vector3(0,-1.36,.51)
+		if entering:
+			hand = base-Vector3.UP*.11+along*1.5*RUNG+normal*(TOP+.065)
+			if side==0: hand += Vector3(0,.36*catch,.19*(1.-catch))
+			if side==0:
+				foot = base-Vector3.UP*.11+along*.5*RUNG+normal*(TOP+.07)
+			else:
+				foot = base+Vector3(0,.07+.58*catch,1.02-.47*catch)
+		else:
+			foot.y += (.87 if side==0 else .62)*press
+			foot.z += (.38 if side==0 else .65)*press
+		var shoulder := hip+Vector3.UP.rotated(Vector3.RIGHT,chest)*(.51+rise)
+		# Stop solving against the lip once the palms release. Otherwise the
+		# shoulder passes through the target and flips the elbow.
+		if not entering and d>199.55:
+			var end := smoothstep(198.35,199.75,199.55)
+			shoulder = base+Vector3(0,-.81+.84*end,.65-.08*end)
+			shoulder += Vector3.UP.rotated(Vector3.RIGHT,-.19-.41*end)*(.51+rise)
+		var arm := solve_joint(shoulder.z-hand.z,shoulder.y-hand.y,.325,.35,1.)
+		var leg := solve_joint(hip.z-foot.z,hip.y-foot.y,.43,.43,-1.)
+		var release := smoothstep(199.55,200.88+.22*side,d)
+		arm = arm.lerp(Vector2(1.52,.12),release)
+		leg = leg.lerp(Vector2(-1.37,-.28),vault)
+		joints[0].rotation.x = lerpf(old_axis+joints[0].rotation.x,leg.x,weight)-axis
+		joints[1].rotation.x = lerpf(joints[1].rotation.x,leg.y,weight)
+		joints[2].rotation.x = lerp_angle(old_chest+joints[2].rotation.x,arm.x,weight)-axis-torso.rotation.x
+		joints[2].rotation.z *= 1.-weight
+		joints[3].rotation.x = lerpf(joints[3].rotation.x,arm.y,weight)
+		joints[4].rotation.x = lerpf(joints[4].rotation.x,(slope if entering and side==0 else 0.)-leg.x-leg.y,weight)
+
 func pose(d: float, reveal: float, recovery_weight := 0.):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
@@ -588,6 +651,7 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 			joints[3].rotation.x += glide*(.16+.32*settle-.16*lead)
 			joints[4].rotation.x = -.52*glide
 		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
+	if (d>97. and d<102.) or (d>197. and d<202.): wall_transition(d,surface)
 	water_pose(d,surface)
 
 # One instanced mesh for both fans of tapered Limit Breaker crystals.
