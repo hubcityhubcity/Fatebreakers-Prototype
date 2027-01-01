@@ -1380,6 +1380,7 @@ func _ready():
 		check_wall_transitions()
 		check_air_route()
 		check_flight_sightlines()
+		check_pack_framing()
 		check_swim_cloth()
 		check_street_stride()
 		check_effort()
@@ -3160,6 +3161,18 @@ func track_field(positions):
 		azimuth = lerpf(azimuth,PI*.5-.49*atan(grade),turn)
 		height += 2.7*turn
 	camera.position = anchor+Vector3(sin(azimuth)*radius,height,cos(azimuth)*radius)
+	# Move along the player sightline without copying stride or stroke bob.
+	# The cliff needs its full width for six lanes, as do the opening grid
+	# and the finish. Preserve the authored close shots for a contested pass.
+	var street := smoothstep(8.,23.,meter)*(1.-smoothstep(78.,95.,meter))
+	var channel := smoothstep(204.,220.,meter)*(1.-smoothstep(281.,303.,meter))
+	var skyline := smoothstep(306.,322.,meter)*(1.-smoothstep(369.,391.,meter))
+	var push := (.25*street+.28*channel+.18*skyline)*pow(1.-weight,2.)
+	if push>0.:
+		var target := Vector3(fighters[0].position.x,anchor.y,anchor.z)
+		target.y += lerpf(1.12,.18,channel)
+		camera.position = camera.position.lerp(target,push)
+		focus = focus.lerp(target,push)
 	camera.look_at(focus)
 	camera.fov = lerpf(75.,54.,weight)
 
@@ -3595,3 +3608,34 @@ func check_flight_sightlines():
 				assert(ray.distance_to(rival)>.55)
 	render_race()
 	print("PASS: 1206 separated flight shots, player framing, chest sightlines and camera continuity")
+
+func check_pack_framing():
+	# Screen height occupied by a camera-facing meter at the player's chest.
+	# Normalizing by viewport height works on both 16:9 and wider phones.
+	var view := get_viewport().get_visible_rect().size
+	var checked := 0
+	for slot in [0,3]:
+		apply_look(slot*1944)
+		var previous
+		var views := []
+		for tick in 801:
+			var d := tick*.5
+			render_race([d,d,d,d,d,d],0.)
+			var chest: Vector3 = fighters[0].torso.to_global(Vector3.UP*.37)
+			var p := camera.unproject_position(chest)
+			var span := p.distance_to(camera.unproject_position(chest+camera.global_basis.y))/view.y
+			if (d>=23. and d<=78.) or (d>=220. and d<=281.) or (d>=322. and d<=369.):
+				assert(span>.049)
+			assert((p/view).distance_to(Vector2(.5,.5))<.18)
+			for racer in fighters: assert(camera.is_position_in_frustum(racer.position))
+			if previous!=null: assert(previous.distance_to(camera.position)<1.5)
+			previous = camera.position
+			views.append(camera.transform)
+			checked += 1
+		for tick in range(800,-1,-8):
+			var d := tick*.5
+			render_race([d,d,d,d,d,d],0.)
+			assert(camera.transform.is_equal_approx(views[tick]))
+	apply_look(0)
+	render_race()
+	print("PASS: six-lane framing, player projection, camera travel and reverse seek ",checked)
