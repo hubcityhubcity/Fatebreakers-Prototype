@@ -172,7 +172,7 @@ func check():
 		for tick in 301:
 			assert(game.cursor-1+game.landing_tail==tick)
 			var eye = game.camera.position
-			assert(eye.y-game.point(-eye.z).y>.75)
+			assert(eye.y-game.point(400.).y-.35*(game.point(400.).z-eye.z)>.75)
 			for fighter in game.fighters:
 				assert(fighter.position.is_finite())
 			for y in [-.9,1.25]:
