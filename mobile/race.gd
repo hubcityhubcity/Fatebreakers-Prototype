@@ -1380,6 +1380,7 @@ func _ready():
 		check_heights()
 		check_wall_transitions()
 		check_air_route()
+		check_flight_sightlines()
 		check_effort()
 		check_finish_pose()
 		var runner = fighters[0]
@@ -3149,6 +3150,13 @@ func track_field(positions):
 		azimuth = lerpf(azimuth,SHOT_ANGLES[stage],weight)
 		height = lerpf(height,SHOT_HEIGHTS[stage],weight)
 		radius = lerpf(radius,9.6,weight)
+	# Keep the near lane below the player on screen. From above, favor
+	# the downhill side of each turn so a higher rival cannot cross the sightline.
+	var turn := smoothstep(300.,315.,meter)*(1.-smoothstep(383.,399.,meter))
+	if turn>0.:
+		var grade: float = (point(meter+4.).y-point(meter-4.).y)/8.
+		azimuth = lerpf(azimuth,PI*.5-.49*atan(grade),turn)
+		height += 2.7*turn
 	camera.position = anchor+Vector3(sin(azimuth)*radius,height,cos(azimuth)*radius)
 	camera.look_at(focus)
 	camera.fov = lerpf(75.,54.,weight)
@@ -3422,3 +3430,24 @@ func check_air_route():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(clip_path("airtest")))
 	render_race()
 	print("PASS: two flight drops, deck clearance, three skill levels, both models, seek and rank reload")
+
+func check_flight_sightlines():
+	# The rival on the camera side used to hide the player on the second ascent.
+	for offset in [-4.,-2.,0.,1.5,2.,4.]:
+		var prior
+		for tick in 201:
+			var d := 300.+tick*.5
+			var field := [d,d-12.,minf(d+9.,400.),minf(d+offset,400.),d-4.,minf(d+14.,400.)]
+			render_race(field,0.)
+			var eye: Vector3 = camera.position
+			if prior!=null: assert(eye.distance_to(prior)<1.3)
+			prior = eye
+			var chest: Vector3 = fighters[0].torso.to_global(Vector3.UP*.37)
+			var uv: Vector2 = camera.unproject_position(chest)/get_viewport().get_visible_rect().size
+			assert(uv.x>.2 and uv.x<.8 and uv.y>.2 and uv.y<.75)
+			for lane in [3,4,5]:
+				var rival: Vector3 = fighters[lane].torso.to_global(Vector3.UP*.37)
+				var ray := Geometry3D.get_closest_point_to_segment(rival,eye,chest)
+				assert(ray.distance_to(rival)>.55)
+	render_race()
+	print("PASS: 1206 separated flight shots, player framing, chest sightlines and camera continuity")
