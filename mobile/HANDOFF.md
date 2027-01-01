@@ -590,3 +590,11 @@ Includes post-0.57 flight sightlines and first character pass above. Added mirro
 116 passes (48 main, 48 touch, 20 recovery), no final logged script errors or warnings. Inspected software projections of actual mesh arrays on both bodies. Virtual display could not open a socket. In-engine appearance, physical install and phone performance pending. Godot 4.8 stable, matching Android templates, Java 21, SDK36, build tools 36.1.0. Verified v2/v3 signatures, 16 KB alignment check, archive, launcher, landscape, ARM64, compiled assets and byte-identical Library download.
 
 Next refine hair silhouettes and expression, cloth joins and player readability. Preserve face independence, cross-model parity, timing and traversal. Request a short recording for motion and separate unrecorded Graphics Test for process intervals. Keep 0.57 user evidence above distinct.
+
+## Hair silhouettes | 2027-01-01 | source after 0.58
+
+Android branch 92a5af01847fb7f5d486aa3a5f436150aad0181c. Varied curl height, direction and baked highlights deterministically across coils, afro, puffs, fringe and knot. Tapered and bent the locs with 28 triangles per strand (previously 32), wrapped braid roots around the temples, adjusted bob, side sweep and ponytail tips. No new saved fields, per-frame work or surfaces. All styles and textures remain available on both bodies. Prototype art.
+
+Godot 4.8 headless isolated tests passed 48 main, 48 touch and 20 recovery with no logged warnings or errors. 120 looks across both bodies retained peak 4188 triangles and 12 joint surfaces. Reviewed before/after software projections of 12 portrait meshes. Separate geometry probe found zero frontal hair intersections at 480 sampled eye centers per revision (12 cuts × 5 textures × 2 scalp widths × 4 eye positions). These checks leave moving camera angles and phone performance unverified.
+
+SDK and matching Android templates absent here. No new APK. Keep 0.58 as latest verified package. Next focus on expression and cloth joins, review both models in motion and wide shots before packaging the next visual milestone. Preserve 0.57 locomotion and existing gameplay.
