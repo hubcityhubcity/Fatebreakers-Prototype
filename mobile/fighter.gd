@@ -551,7 +551,16 @@ func wall_transition(d: float, surface: Vector3):
 		joints[3].rotation.x = lerpf(joints[3].rotation.x,arm.y,weight)
 		joints[4].rotation.x = lerpf(joints[4].rotation.x,(slope if entering and side==0 else 0.)-leg.x-leg.y,weight)
 
-func pose(d: float, reveal: float, recovery_weight := 0.):
+# A shared corridor in world space. Keep both decks and race clocks fixed.
+static func air_offset(d: float) -> Vector3:
+	if d<=305. or d>=390.: return Vector3.ZERO
+	var span := smoothstep(305.,315.,d)*(1.-smoothstep(378.,390.,d))
+	var lift := 10.*smoothstep(305.,322.,d)-14.*smoothstep(322.,340.,d)
+	lift += 17.*smoothstep(340.,362.,d)-15.*smoothstep(362.,380.,d)+2.*smoothstep(380.,390.,d)
+	# Ease back on the climb and accelerate down each drop.
+	return Vector3(1.5*span*sin((d-310.)*.155),lift,1.25*span*cos((d-322.)*.16))
+
+func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 	var moving = smoothstep(0.,1.,d)*(1.-smoothstep(397.,400.,d))
 	var climb = smoothstep(98.,102.,d)*(1.-smoothstep(198.,202.,d))
 	var support := smoothstep(100.,102.,d)*(1.-smoothstep(198.,200.,d))
@@ -572,8 +581,14 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 	var settle := smoothstep(387.,397.,d)
 	var arc := (d-300.)*.285+lane_phase
 	var cruise: float = glide*(1.-launch)*(1.-settle)
-	var bank: float = -.37*sin(arc)*cruise
-	var pitch := -PI*.5+atan(.35)+.28*launch+.22*settle+.037*cos(arc*2.)
+	var path := Vector3(0,.35,-1)
+	if d>304. and d<391.:
+		path += air_offset(d+.5)-air_offset(d-.5)
+	var bank: float = (-.39*sin(arc)-.23*sin((d-310.)*.155))*cruise
+	var dive := smoothstep(.05,.75,-path.y)*cruise
+	var novice := (1.-mastery)*cruise
+	var surge := mastery*smoothstep(.4,1.2,path.y)*cruise
+	var pitch := -PI*.5+atan2(path.y,-path.z)+.38*launch+.34*settle+.06*novice*cos(arc*2.)
 	var tilt: float = -1.54*wet+pitch*glide
 	var effort: float = (1.-recovery_weight)*(1.-burst)
 	var winded := 0.
@@ -586,7 +601,7 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 	elif d>313.:
 		drag = smoothstep(313.,365.,d)*(1.-smoothstep(379.,395.,d))*effort
 	position.x += .34*sin(arc)*cruise
-	rotation.y = -.097*cos(arc)*cruise
+	rotation.y = -atan2(path.x+.097*cos(arc),-path.z)*cruise
 	rotation.x = tilt
 	torso.rotation.x = (-.19-.28*climb)*moving*(1.-prone)
 	torso.rotation.y = .16*swing*(1.-prone)+.32*cos(crawl)*wet+bank
@@ -596,7 +611,7 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 	var breath := sin(d*.86+lane_phase) if winded>0. or drag>0. else 0.
 	torso.rotation.x -= .14*form+winded*(.18+.045*breath)+drag*(.09+.03*breath)
 	torso.rotation.y += .08*form*swing
-	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*sin(arc*2.)+.24*launch) + .2*burst
+	position.y += .93 + (.085*absf(swing))*(1.-prone) - (.865+.032*sin(2.*crawl))*wet + flying*(.69+.14*novice*sin(arc*2.)+.24*launch+.32*surge) + .2*burst
 	var lean := LEAN
 	var hip := HIP_HEIGHT
 	if support>0.:
@@ -629,7 +644,10 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 		arm = lerpf(arm,wrapf(stroke,-PI,PI),wet)
 		# Fold out of the last stroke, extend into the turn and tuck on landing.
 		var lead: float = side*bank
-		var reach: float = 2.97-.37*settle+.12*lead
+		# Lead with one hand on climbs. Sweep both arms back on dives.
+		var sweep: float = maxf(dive,.86*cruise if i==1 else .16*cruise)
+		var reach: float = lerpf(2.97-.37*settle+.12*lead,-.18,sweep)
+		reach += .23*novice*sin(arc*1.8+i*PI)
 		var airborne: float = smoothstep(298.,302.,d)
 		var exit_angle: float = wrapf(PI*(1-i)-crawl,-PI,PI)
 		var extension := exit_angle+wrapf(reach-exit_angle,-PI,PI)
@@ -638,16 +656,17 @@ func pose(d: float, reveal: float, recovery_weight := 0.):
 		elif d>=302.:
 			arm = lerpf(0.,reach,glide)
 		joints[2].rotation.x = arm
-		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+(.32+.23*launch+.48*settle+lead*.38)*glide+1.24*burst)
+		joints[2].rotation.z = side*(.12+(.12+.49*recovery)*wet+(.13+.23*launch+.48*settle+lead*.25+.23*novice+.19*sin(PI*sweep))*glide+1.24*burst)
 		joints[3].rotation.x = moving*(1.32+.26*form-.5*climb-.39*winded)*(1.-prone)+wet*(.79*pull+1.23*recovery)
 		joints[4].rotation.x = 0.
 		if flying>0.:
 			# Tired flyers bend at the elbow and trail their knees below the slipstream.
 			joints[2].rotation.x -= drag*.32
+			joints[3].rotation.x += novice*(.22+.18*sin(arc+i*PI))
 			joints[3].rotation.x += drag*(.46+.06*breath)
 			var tuck: float = settle*4.*glide*(1.-glide)
-			joints[0].rotation.x = lerpf(joints[0].rotation.x,.045+side*.055+.12*lead,glide)+.52*tuck
-			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck-.27*drag
+			joints[0].rotation.x = lerpf(joints[0].rotation.x,.045+side*.055+.12*lead,glide)+.52*tuck+.25*novice*(1.+side*sin(arc))
+			joints[1].rotation.x = lerpf(joints[1].rotation.x,-.11-.08*side,glide)-.95*tuck-.27*drag-.42*novice*(1.+side*sin(arc))
 			joints[3].rotation.x += glide*(.16+.32*settle-.16*lead)
 			joints[4].rotation.x = -.52*glide
 		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
