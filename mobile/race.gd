@@ -3319,6 +3319,32 @@ func _physics_process(dt):
 	advance(dt)
 
 # Exercise the highest-detail appearance paths without changing player state.
+func check_expression(rig):
+	var face: MeshInstance3D = rig.expression_mesh
+	var mesh: ArrayMesh = face.mesh
+	assert(mesh.get_blend_shape_count()==1 and mesh.blend_shape_mode==Mesh.BLEND_SHAPE_MODE_NORMALIZED)
+	var neutral: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
+	assert(neutral.size()==target.size())
+	var moved := 0
+	for i in neutral.size():
+		if neutral[i]==target[i]: continue
+		var y: float = neutral[i].y-rig.rise
+		assert(y>.69 and y<.91 and neutral[i].z<-.14 and neutral[i].distance_to(target[i])<.03)
+		moved += 1
+	assert(moved>100)
+	rig.pose(80.,0.)
+	var exertion := face.get_blend_shape_value(0)
+	assert(exertion>.7)
+	rig.pose(300.,1.25)
+	assert(face.get_blend_shape_value(0)>.99)
+	rig.finish_pose(6.,0.)
+	assert(is_zero_approx(face.get_blend_shape_value(0)))
+	rig.pose(80.,0.)
+	assert(face.get_blend_shape_value(0)==exertion)
+	rig.pose(0.,0.)
+	assert(is_zero_approx(face.get_blend_shape_value(0)))
+
 func check_fidelity_meshes():
 	var peak := 0
 	for gender in 2:
@@ -3333,6 +3359,7 @@ func check_fidelity_meshes():
 				var rig = FighterRig.new()
 				add_child(rig)
 				rig.build(COLORS[0],0,look)
+				check_expression(rig)
 				var count := 0
 				var triangles := 0
 				for node in rig.find_children("*","MeshInstance3D",true,false):
