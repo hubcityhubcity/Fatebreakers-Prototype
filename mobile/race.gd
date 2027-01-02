@@ -3524,18 +3524,33 @@ func _physics_process(dt):
 func check_expression(rig):
 	var face: MeshInstance3D = rig.expression_mesh
 	var mesh: ArrayMesh = face.mesh
-	assert(mesh.get_blend_shape_count()==1 and mesh.blend_shape_mode==Mesh.BLEND_SHAPE_MODE_NORMALIZED)
+	assert(mesh.get_blend_shape_count()==3 and mesh.blend_shape_mode==Mesh.BLEND_SHAPE_MODE_NORMALIZED)
 	var neutral: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var target: PackedVector3Array = mesh.surface_get_blend_shape_arrays(0)[0][Mesh.ARRAY_VERTEX]
-	assert(neutral.size()==target.size())
-	var moved := 0
-	for i in neutral.size():
-		if neutral[i]==target[i]: continue
-		var y: float = neutral[i].y-rig.rise
-		assert(y>.69 and y<.91 and neutral[i].z<-.14 and neutral[i].distance_to(target[i])<.03)
-		moved += 1
-	assert(moved>100)
+	var targets := mesh.surface_get_blend_shape_arrays(0)
+	for index in 3:
+		var target: PackedVector3Array = targets[index][Mesh.ARRAY_VERTEX]
+		assert(neutral.size()==target.size())
+		var moved := 0
+		var gaze := 0
+		for i in neutral.size():
+			if neutral[i]==target[i]: continue
+			var y: float = neutral[i].y-rig.rise
+			assert(y>.69 and y<.91 and neutral[i].z<-.14 and neutral[i].distance_to(target[i])<.03)
+			if y>.81 and target[i].x-neutral[i].x>.005: gaze += 1
+			moved += 1
+		assert(moved>100)
+		if index==2: assert(gaze>10)
+	for remaining in [1.52,1.05,1.52]:
+		rig.pose(300.,remaining)
+		var active := 1 if remaining>1.4 else 2
+		assert(face.get_blend_shape_value(active)>.99)
+		assert(is_zero_approx(face.get_blend_shape_value(3-active)))
+		assert(is_zero_approx(face.get_blend_shape_value(0)))
+	rig.finish_pose(6.,0.)
+	assert(is_zero_approx(face.get_blend_shape_value(1)))
+	rig.pose(300.,1.05)
 	rig.pose(80.,0.)
+	assert(is_zero_approx(face.get_blend_shape_value(2)))
 	var exertion := face.get_blend_shape_value(0)
 	assert(exertion>.7)
 	rig.pose(300.,1.25)
@@ -3546,6 +3561,20 @@ func check_expression(rig):
 	assert(face.get_blend_shape_value(0)==exertion)
 	rig.pose(0.,0.)
 	assert(is_zero_approx(face.get_blend_shape_value(0)))
+
+func check_expression_clock(rig):
+	var face: MeshInstance3D = rig.expression_mesh
+	var samples: Array[Vector3] = []
+	for tick in range(151):
+		rig.pose(300.,(150-tick)/60.)
+		var w := Vector3(face.get_blend_shape_value(0),face.get_blend_shape_value(1),face.get_blend_shape_value(2))
+		assert(w[w.min_axis_index()]>=0. and w.x+w.y+w.z<=1.00001)
+		if tick>0: assert(w.distance_to(samples[-1])<.32)
+		samples.append(w)
+	for tick in range(150,-1,-1):
+		rig.pose(300.,(150-tick)/60.)
+		for index in 3:
+			assert(is_equal_approx(face.get_blend_shape_value(index),samples[tick][index]))
 
 func check_fidelity_meshes():
 	var peak := 0
@@ -3562,6 +3591,7 @@ func check_fidelity_meshes():
 				add_child(rig)
 				rig.build(COLORS[0],0,look)
 				check_expression(rig)
+				if cut==0 and texture==0: check_expression_clock(rig)
 				var count := 0
 				var triangles := 0
 				for node in rig.find_children("*","MeshInstance3D",true,false):
@@ -3578,7 +3608,7 @@ func check_fidelity_meshes():
 				assert(count==12 and triangles<=4200)
 				peak = maxi(peak,triangles)
 				rig.free()
-	print("PASS: 120 diverse detailed looks, one surface per joint and bounded mesh cost ",peak)
+	print("PASS: 120 looks, both face clocks forward and reverse, one surface per joint and bounded mesh cost ",peak)
 
 func check_heights():
 	var base_top := 0.
