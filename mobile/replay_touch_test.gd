@@ -246,12 +246,19 @@ func check():
 		assert(not game.action.disabled and game.race_time==0)
 		var flags = [game.storm,game.tide,game.sky]
 		var input_rect = game.action.get_global_rect()
+		assert(game.dashboard.visible and not game.title.visible and game.drive_state==0)
+		assert(game.dashboard.mouse_filter==Control.MOUSE_FILTER_IGNORE)
+		assert(not game.dashboard.get_global_rect().intersects(game.course_map.get_global_rect()))
+		assert(not game.dashboard.get_global_rect().intersects(game.clock_label.get_global_rect()))
 		game.storm = true
 		for trial in 3:
 			game.sky = trial==1
 			game.tide = trial==2
 			for gap in [20.,.2,0.]:
 				game.dist[0] = game.wind_start()-gap
+				game.live_status()
+				assert(game.drive_state==(1 if gap==0. else 0))
+				assert(game.dashboard.hazard!="")
 				game.guide()
 				await process_frame
 				assert(("Wait to tap" if gap>0 else "Tap now") in game.coach.text)
@@ -270,6 +277,9 @@ func check():
 		for tick in delay: game.advance(1./60)
 		await tap(game.action.get_global_rect().get_center())
 		for tick in 6: game.advance(1./60)
+		assert(game.drive_state==2 and "OVERDRIVE" in game.action.text)
+		assert(game.action.get_global_rect()==input_rect)
+		print("PASS: live dashboard, hazard and active boost layout at ",width)
 		var live = pose(game)
 		for tick in 54: game.advance(1./60)
 		await tap(game.action.get_global_rect().get_center())
