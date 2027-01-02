@@ -1563,6 +1563,7 @@ func _ready():
 		check_flight_sightlines()
 		check_pack_framing()
 		check_break_pose()
+		check_handoff()
 		check_swim_cloth()
 		check_street_stride()
 		check_effort()
@@ -3859,3 +3860,36 @@ func check_break_pose():
 	render_race()
 	assert(not cinematic.visible)
 	print("PASS: Limit Breaker brace, release, face framing and reverse seek across both models")
+
+func check_handoff():
+	var largest := 0.
+	var cut := 0.
+	for look in [0,5832]:
+		apply_look(look)
+		var hero = fighters[0]
+		for d in [300.,312.,340.,355.,382.,395.]:
+			var field := [d,d+1.,d,d+3.,d-7.,d-3.]
+			var saved := []
+			for tick in range(95,151):
+				render_race(field,(150-tick)/60.,3)
+				var face: Vector3 = hero.torso.to_global(Vector3.UP*.83)
+				assert(camera.is_position_in_frustum(face))
+				if tick>95:
+					var prior = saved.back()
+					var delta: float = camera.position.distance_to(prior[0].origin)
+					largest = maxf(largest,delta)
+					assert(delta<.8 and absf(camera.fov-prior[1])<2.)
+					if tick==150:
+						cut = maxf(cut,delta)
+						assert(delta<.004 and not cinematic.visible)
+						assert(absf(camera.fov-prior[1])<.01)
+						if d>=312. and d<=382.: assert(hero.tips[0].y<0.)
+				saved.append([camera.transform,camera.fov,hero.tips.duplicate()])
+			for tick in range(150,94,-1):
+				render_race(field,(150-tick)/60.,3)
+				var expected = saved[tick-95]
+				assert(camera.transform.is_equal_approx(expected[0]) and camera.fov==expected[1])
+				assert(hero.tips==expected[2])
+	apply_look(0)
+	render_race()
+	print("PASS: 12 awakening exits, swept mantle, reverse seeks, maximum camera step ",largest," exit ",cut)
