@@ -1562,6 +1562,7 @@ func _ready():
 		check_air_route()
 		check_flight_sightlines()
 		check_pack_framing()
+		check_break_pose()
 		check_swim_cloth()
 		check_street_stride()
 		check_effort()
@@ -3832,3 +3833,29 @@ func check_pack_framing():
 	apply_look(0)
 	render_race()
 	print("PASS: six-lane framing, player projection, camera travel and reverse seek ",checked)
+
+func check_break_pose():
+	var grid := [300.,314.,310.,305.,297.,293.]
+	for look in [0,5832]:
+		apply_look(look)
+		var hero = fighters[0]
+		var frames_seen := []
+		for i in 150:
+			render_race(grid,2.5-i/60.,3)
+			var face: Vector3 = hero.torso.to_global(Vector3.UP*.83)
+			assert(camera.is_position_in_frustum(face))
+			assert(camera.to_local(face).z>camera.to_local(cinematic.shade.global_position).z)
+			if i==63:
+				assert(hero.torso.rotation.x<-.4 and hero.limbs[0][3].rotation.x>1.9)
+				assert(cinematic.veil.albedo_color.a>.8 and not hero.mantle.visible)
+			if i==93:
+				assert(hero.limbs[1][2].rotation.z>1. and hero.mantle.visible)
+			frames_seen.append([hero.torso.global_transform,hero.limbs[0][3].global_transform,hero.limbs[1][1].global_transform,camera.transform,cinematic.shade.transform,cinematic.veil.albedo_color])
+		for i in range(149,-1,-1):
+			render_race(grid,2.5-i/60.,3)
+			var now := [hero.torso.global_transform,hero.limbs[0][3].global_transform,hero.limbs[1][1].global_transform,camera.transform,cinematic.shade.transform,cinematic.veil.albedo_color]
+			for k in now.size(): assert(now[k].is_equal_approx(frames_seen[i][k]))
+	apply_look(0)
+	render_race()
+	assert(not cinematic.visible)
+	print("PASS: Limit Breaker brace, release, face framing and reverse seek across both models")
