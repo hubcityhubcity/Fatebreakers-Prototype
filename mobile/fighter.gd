@@ -783,6 +783,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 	var flying = smoothstep(298.,302.,d)*(1.-smoothstep(391.,400.,d))
 	var swimming = prone*(1.-smoothstep(298.,302.,d))
 	var burst = sin(PI*clampf(reveal/2.5,0.,1.))
+	if reveal>0.: burst *= smoothstep(0.,.22,reveal)
 	var surface := position
 	# Hold entry/exit angles steady during the crossfade to avoid wrap flips.
 	var crawl := (clampf(d,202.,298.)-202.)*TAU/6.+lane_phase
@@ -979,6 +980,9 @@ func pose_mantle(d,remaining,unlocked,powered):
 	var spread = maxf(flight,.65 if powered else 0.)
 	var flare = sin(opening*PI)
 	var pulse = sin(d*.47)*.08*spread
+	# Sweep the fan back along the spine as the athlete pitches into flight.
+	# The joint space Y axis points along travel in the prone pose.
+	var sweep := smoothstep(.64,.96,1.-remaining/2.5)*smoothstep(300.,307.,d)*(1.-smoothstep(384.,397.,d))
 	var violet = Color("a36bff")
 	var gold = Color("ffce55")
 	clasp.material_override.albedo_color = gold if powered else Color("ebd7ff")
@@ -986,7 +990,9 @@ func pose_mantle(d,remaining,unlocked,powered):
 		var side = -1 if i<4 else 1
 		var row = i%4
 		var angle = .30 + .19*row + .75*spread + pulse
-		var axis = Basis(Vector3.RIGHT,.34+.09*row)*Basis(Vector3.BACK,-side*angle)
+		angle = lerpf(angle,2.00+.21*row+.08*sin(d*.55-row*.6),sweep)
+		var pitch := lerpf(.34+.09*row,-.55+.09*row,sweep)
+		var axis = Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,-side*angle)
 		var length = opening*(.68-.08*row+.46*spread+.35*flare)
 		var base = Vector3(.18*side,-.055*row,.045*row)
 		var center = base + axis.y*length*.5
