@@ -391,7 +391,94 @@ var pace_label = Label.new()
 var last_checkpoint = -1
 var last_tenth = -1
 
+# Live telemetry only. Saved highlights keep their original text protocol.
+class RacePanel extends Control:
+	var place := 0
+	var meters := -1
+	var terrain := ""
+	var state := ""
+	var hazard := ""
+	var accent := Color.WHITE
+
+	func refresh(rank: int, d: int, stage: String, power: String, warning: String, color: Color):
+		if place==rank and meters==d and state==power and hazard==warning: return
+		place = rank
+		meters = d
+		terrain = stage
+		state = power
+		hazard = warning
+		accent = color
+		queue_redraw()
+
+	func _draw():
+		var font := ThemeDB.fallback_font
+		draw_colored_polygon([Vector2.ZERO,Vector2(620,0),Vector2(620,74),Vector2(604,90),Vector2(0,90)],Color("100e26ed"))
+		draw_rect(Rect2(0,0,5,90),accent)
+		draw_rect(Rect2(5,0,92,90),Color(accent,.14))
+		draw_string(font,Vector2(5,45),"#%d" % place,HORIZONTAL_ALIGNMENT_CENTER,92,34,Color.WHITE)
+		draw_string(font,Vector2(5,71),"OF 6",HORIZONTAL_ALIGNMENT_CENTER,92,16,accent)
+		draw_string(font,Vector2(116,37),terrain,HORIZONTAL_ALIGNMENT_LEFT,110,25,accent)
+		draw_string(font,Vector2(224,37),"%d / 400 m" % meters,HORIZONTAL_ALIGNMENT_LEFT,180,24)
+		draw_string(font,Vector2(116,71),state,HORIZONTAL_ALIGNMENT_LEFT,484,19,Color("ffce79") if "SURGE" in state else Color("dbd7f5"))
+		if hazard!="":
+			draw_string(font,Vector2(394,35),hazard,HORIZONTAL_ALIGNMENT_RIGHT,204,17,Color("ffcb91"))
+
+var dashboard := RacePanel.new()
+var drive_styles := []
+var drive_state := -1
+
+func setup_dashboard(hud):
+	hud.add_child(dashboard)
+	dashboard.position = Vector2(48,30)
+	dashboard.size = Vector2(620,90)
+	dashboard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dashboard.hide()
+	for pair in [["a51440","ff7296"],["123a48","68ffe5"],["312456","bb97ff"],["211e35","675f82"]]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(pair[0])
+		style.border_color = Color(pair[1])
+		style.border_width_left = 6
+		style.border_width_bottom = 3
+		style.corner_radius_top_right = 16
+		style.corner_radius_bottom_left = 16
+		drive_styles.append(style)
+
+func drive_skin(index: int):
+	if drive_state==index: return
+	drive_state = index
+	for key in ["normal","hover","disabled"]:
+		if index<0: action.remove_theme_stylebox_override(key)
+		else: action.add_theme_stylebox_override(key,drive_styles[index])
+	if index<0: action.remove_theme_color_override("font_disabled_color")
+	else: action.add_theme_color_override("font_disabled_color",Color("c2bcd9" if index==3 else "ffffff"))
+
+func live_status():
+	var d: float = dist[0]
+	var stage := mini(3,int(d/100.))
+	var rank := results.find(0)+1
+	if rank==0:
+		rank = 1
+		for rival in dist:
+			if rival>d: rank+=1
+	var warning := ""
+	if storm and d<wind_start():
+		warning = ("CURRENT" if tide else "WIND")+" IN %d m" % ceili(wind_start()-d)
+	elif wind_at(d):
+		warning = ("CURRENT BREAK" if tide else "WIND BREAK") if boost>0 else ("UNDERTOW  −50%" if tide else "WIND  −40%")
+	var power := "First awakening  •  Trail a rival at or after 300 m"
+	if awakened: power = "Limit Breaker  •  Already awakened"
+	if surge: power = "LIMIT BREAKER    /    SURGE  +45%"
+	if d>=400.: power = "Finished    /    Waiting for the field"
+	dashboard.refresh(rank,int(d),STAGES[stage],power,warning,Color(course_map.PALETTE[stage]))
+	drive_skin(3 if d>=400. else 2 if boost>0 else 3 if used else 1 if wind_at(d) else 0)
+	if d>=400.:
+		action.disabled = true
+		action.text = "FINISHED"
+	elif boost>0:
+		action.text = "OVERDRIVE    %.1f s" % (ceilf(boost*10.)*.1)
+
 func setup_pace(hud):
+	setup_dashboard(hud)
 	for label in [clock_label,pace_label]:
 		hud.add_child(label)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3115,7 +3202,7 @@ func step(dt):
 			if tide: title.text += "\n" + ("CURRENT BREAK" if boost>0 else "UNDERTOW    /    −50%")
 			else: title.text += "\n" + ("WIND BREAK" if boost>0 else "HEADWIND    /    −40%")
 		if not used: action.text = ("BREAK CURRENT" if tide else "PIERCE HEADWIND") if wind_at(dist[0]) else "CRIMSON OVERDRIVE"
-	if used: action.text = "%.1f s" % boost if boost>0 else "OVERDRIVE SPENT"
+	if used and boost<=0: action.text = "OVERDRIVE SPENT"
 	if results.size()==6:
 		if rebuilding_race: return
 		forget_pause()
@@ -3355,7 +3442,10 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 	if course_map.visible:
 		course_map.locate(camera,fighters[0].torso,positions[0],get_viewport().get_visible_rect().size)
 	cinematic.set_active(remaining > 0)
-	title.visible = remaining <= 0 and not clean_view.visible
+	dashboard.visible = running and cursor<0 and start_ticks==0 and remaining<=0
+	if dashboard.visible: live_status()
+	else: drive_skin(-1)
+	title.visible = remaining <= 0 and not clean_view.visible and not dashboard.visible
 	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
 	if remaining > 0:
 		var phase = 1.0 - remaining / 2.5
@@ -3400,6 +3490,7 @@ func advance(dt):
 				action.disabled = false
 				action.text = "CRIMSON OVERDRIVE"
 				update_pace()
+				render_race()
 			guide()
 			# Once fully set, all charge transforms are absolute. Avoid
 			# re-sampling six locomotion poses and the course map each tick.
