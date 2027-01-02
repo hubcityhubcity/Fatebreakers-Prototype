@@ -914,8 +914,34 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		if street>0.: street_leg(joints,i,d,height,street)
 		if support>0.: climb_limb(joints,distance,i,support,lean,hip)
 	if (d>97. and d<102.) or (d>197. and d<202.): wall_transition(d,surface)
+	if reveal>0.: break_pose(1.-reveal/2.5)
 	stream_ribbons(d,moving*(1.-.65*support-.58*wet)*(.78+.22*recovery_weight))
 	water_pose(d,surface)
+
+# Brace against the incoming force, then lead the release with the chest.
+# Sample over the underlying pose so forward playback and scrubbing match.
+func break_pose(t: float):
+	var weight := smoothstep(.04,.31,t)*(1.-smoothstep(.70,.98,t))
+	if weight<=0.: return
+	var open := smoothstep(.455,.565,t)
+	var recoil := smoothstep(.465,.55,t)*(1.-smoothstep(.55,.71,t))
+	var tuck := 1.-open
+	position.y += weight*(-.14*tuck+.16*recoil)
+	rotation.x = lerpf(rotation.x,0.,weight)
+	torso.rotation.x = lerpf(torso.rotation.x,-.43*tuck+.22*recoil,weight)
+	torso.rotation.y = lerpf(torso.rotation.y,.23*tuck-.13*recoil,weight)
+	for i in 2:
+		var j = limbs[i]
+		var side := 2*i-1
+		# Fold the elbows with fists beside the collar. The second arm
+		# trails the first by two ticks on the way out.
+		var spread := smoothstep(.46+.014*side,.60+.014*side,t)
+		j[2].rotation.x = lerpf(j[2].rotation.x,lerpf(.94,-.27,spread),weight)
+		j[2].rotation.z = lerpf(j[2].rotation.z,side*lerpf(-.23,1.03+.37*recoil,spread),weight)
+		j[3].rotation.x = lerpf(j[3].rotation.x,lerpf(1.97,.29,spread),weight)
+		j[0].rotation.x = lerpf(j[0].rotation.x,(.83-.31*side)*tuck+.1*side*open,weight)
+		j[1].rotation.x = lerpf(j[1].rotation.x,(-1.36+.26*side)*tuck-.18*open,weight)
+		j[4].rotation.x = lerpf(j[4].rotation.x,-.31*open,weight)
 
 # One instanced mesh for both fans of tapered Limit Breaker crystals.
 var mantle
@@ -946,7 +972,7 @@ func build_mantle():
 	mantle.hide()
 
 func pose_mantle(d,remaining,unlocked,powered):
-	var opening = smoothstep(.48,.82,1.-remaining/2.5) if remaining>0 else 1.
+	var opening = smoothstep(.47,.63,1.-remaining/2.5) if remaining>0 else 1.
 	mantle.visible = unlocked and opening>0.
 	if not mantle.visible: return
 	var flight = smoothstep(298.,302.,d)*(1.-smoothstep(396.,400.,d))
