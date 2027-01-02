@@ -100,7 +100,7 @@ func set_active(active):
 	caption.visible = active
 	for bar in bars: bar.visible = active
 
-func sample(t, center, camera, preview):
+func sample(t: float, center: Vector3, camera: Camera3D, preview: bool):
 	position = center
 	var charge = smoothstep(0.,.46,t)
 	var release = release_at(t)
@@ -108,9 +108,22 @@ func sample(t, center, camera, preview):
 	var angle = lerpf(-.93,.08,charge) + smoothstep(.48,.92,t)*.82
 	var radius = 3.9 - 2.25*charge + release*3.55
 	var focus = center + Vector3.UP*(.28+.28*charge-.43*release)
-	camera.position = focus + Vector3(sin(angle)*radius,.75-.82*charge+1.24*release,-cos(angle)*radius)
+	# The director has already sampled this exact field. Orbit about the
+	# fighter and ease toward the field aim without crossing the pack.
+	var handoff := smoothstep(.635,.985,t)
+	var offset := Vector3(sin(angle)*radius,.75-.82*charge+1.24*release,-cos(angle)*radius)
+	if handoff>0.:
+		var distance := maxf(.1,(camera.position-focus).dot(camera.basis.z))
+		var aim := camera.position-camera.basis.z*distance
+		focus = focus.lerp(aim,handoff)
+		offset = offset.slerp(camera.basis.z*distance,handoff)
+	camera.position = focus+offset
 	camera.look_at(focus)
-	camera.fov = 64.-19.*charge+29.*release+6.*hit
+	camera.fov = lerpf(64.-19.*charge+29.*release+6.*hit,camera.fov,handoff)
+	for bar in bars: bar.modulate.a = 1.-handoff
+	caption.self_modulate.a = 1.-handoff
+	shade.visible = t<.71
+	sparks.visible = t<.97
 	var depth: float = radius+.86
 	var extent: float = depth*tan(deg_to_rad(camera.fov*.5))*1.52
 	shade.transform = Transform3D(camera.basis.scaled(Vector3.ONE*extent),focus-center-camera.basis.z*.86)
