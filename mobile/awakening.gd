@@ -25,7 +25,42 @@ var bars = []
 var gold := Color("ffcd6a")
 var violet := Color("af86ff")
 
+# Feather the background only. The opaque player still wins the depth test.
+var shade := MeshInstance3D.new()
+var veil := StandardMaterial3D.new()
+
+func build_shade():
+	var points := PackedVector3Array([Vector3.ZERO])
+	var colors := PackedColorArray([Color.WHITE])
+	var indices := PackedInt32Array()
+	for i in 32:
+		var a := TAU*i/32.
+		points.append(Vector3(1.65*cos(a),sin(a),0.))
+		colors.append(Color(1,1,1,0))
+		indices.append_array([0,1+i,1+(i+1)%32])
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = points
+	data[Mesh.ARRAY_COLOR] = colors
+	data[Mesh.ARRAY_INDEX] = indices
+	var disc := ArrayMesh.new()
+	disc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	veil.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	veil.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	veil.vertex_color_use_as_albedo = true
+	veil.cull_mode = BaseMaterial3D.CULL_DISABLED
+	veil.render_priority = -1
+	shade.mesh = disc
+	shade.material_override = veil
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shade)
+
+func release_at(t: float) -> float:
+	# A fast initial pullback makes room for the arms before the orbit resumes.
+	return .48*smoothstep(.455,.594,t)+.52*smoothstep(.56,.95,t)
+
 func build(hud):
+	build_shade()
 	shards.transform_format = MultiMesh.TRANSFORM_3D
 	shards.use_colors = true
 	shards.mesh = stroke_mesh()
@@ -68,13 +103,18 @@ func set_active(active):
 func sample(t, center, camera, preview):
 	position = center
 	var charge = smoothstep(0.,.46,t)
-	var release = smoothstep(.48,.92,t)
-	var angle = lerpf(-.93,.08,charge) + release*.82
+	var release = release_at(t)
+	var hit := smoothstep(.46,.54,t)*(1.-smoothstep(.54,.68,t))
+	var angle = lerpf(-.93,.08,charge) + smoothstep(.48,.92,t)*.82
 	var radius = 3.9 - 2.25*charge + release*3.55
-	var focus = center + Vector3.UP*(.28+.46*charge-.61*release)
+	var focus = center + Vector3.UP*(.28+.28*charge-.43*release)
 	camera.position = focus + Vector3(sin(angle)*radius,.75-.82*charge+1.24*release,-cos(angle)*radius)
 	camera.look_at(focus)
-	camera.fov = 64.-19.*charge+29.*release
+	camera.fov = 64.-19.*charge+29.*release+6.*hit
+	var depth: float = radius+.86
+	var extent: float = depth*tan(deg_to_rad(camera.fov*.5))*1.52
+	shade.transform = Transform3D(camera.basis.scaled(Vector3.ONE*extent),focus-center-camera.basis.z*.86)
+	veil.albedo_color = Color("13082e",.84*charge*(1.-smoothstep(.47,.71,t)))
 	caption.text = ("PREVIEW    /    " if preview else "") + ("DEFY FATE" if t<.48 else "LIMIT BREAKER")
 	caption.modulate = violet.lerp(gold,smoothstep(.42,.54,t))
 	# Keep the fracture plane behind the fighter throughout the orbit.
@@ -95,9 +135,9 @@ func stroke(i: int, start: Vector3, end: Vector3, width: float, ink: Color):
 # Limit Breaker draws in six violet fissures, then breaks their tips loose.
 # Every endpoint depends only on clip time, even on a backwards seek.
 func fracture(t: float, charge: float, release: float):
-	var flash := smoothstep(.415,.49,t)*(1.-smoothstep(.49,.66,t))
+	var flash := smoothstep(.455,.515,t)*(1.-smoothstep(.515,.66,t))
 	var bloom := (1.-smoothstep(.76,1.,t))
-	var tint := violet.lerp(gold,smoothstep(.44,.52,t))
+	var tint := Color("9044ff").lerp(Color("ff9c29"),smoothstep(.46,.535,t))
 	var core := tint.lerp(Color("fff7da"),.72*flash)
 	var radius := 1.46-.98*charge+1.47*release
 	for arm in 6:
@@ -130,14 +170,14 @@ func verify_fracture():
 	for tick in 151:
 		traces.clear()
 		var t := tick/150.
-		fracture(t,smoothstep(0.,.46,t),smoothstep(.48,.92,t))
+		fracture(t,smoothstep(0.,.46,t),release_at(t))
 		assert(traces.size()==4*shards.instance_count)
 		saved.append(traces.duplicate())
 	assert(saved[0]!=saved[72] and saved[72]!=saved[150])
 	for tick in range(150,-1,-1):
 		traces.clear()
 		var t := tick/150.
-		fracture(t,smoothstep(0.,.46,t),smoothstep(.48,.92,t))
+		fracture(t,smoothstep(0.,.46,t),release_at(t))
 		assert(traces==saved[tick])
 	traces.clear()
 	checking = false
