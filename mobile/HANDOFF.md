@@ -719,3 +719,16 @@ A tucked brace, twisting chest release and staggered arm extension replace the s
 125 clean headless passes (54 main, 51 touch, 20 recovery). Compared 150 forward and reverse poses per model including torso, elbow, knee, camera and shade. External projection of the face reference at five flight distances stayed between y 224 and 487 in a 1560 by 720 viewport. Two runs of 17 alternating 150-frame batches measured median pose, mantle and cinematic sampling at 95.98 to 110.13 and 155.60 to 163.77 microseconds per sample respectively. Rendering excluded. New translucent shade is a 32-triangle fan, phone fill cost unknown.
 
 Godot 4.8 stable with matching templates, SDK 36, build tools 36.1.0 and Java 21. Verified signatures v2/v3, archive, 16 KB ZIP alignment, ARM64, launcher, landscape and compiled assets. ADB unavailable. Check contrast, release impact and first/repeat Graphics Test on S21 FE. Next examine how the transformation carries into flight and return to normal gameplay while preserving player readability and one fixed aura.
+
+## Android 0.68 | 2027-01-01 | Limit Breaker to flight
+
+Fatebreakers-0.68-debug.apk (27862733 bytes), com.hubcitygames.fatebreakers.trial68 version 68. Source through e448a4355c4781682fff225b512f687b2b4df35f.
+SHA-256 125bc03a0bb6bcbc66cc83ad64fea48db2fc0c99cf4181244002cc00141d8b4f
+Library libfile_fde3_f-87574a76c3b081919048f1195fff40cd_ff42dff4b4d081919d9fd54f2d291234, backing file_00000000bbf89212a12a74ca691153a5, version 0.
+https://chatgpt.com/library?file_id=libfile_fde3_f-87574a76c3b081919048f1195fff40cd_ff42dff4b4d081919d9fd54f2d291234&account_id=personal
+
+Retrieved Library bytes and verified SHA-256 and byte equality. Deliver actual APK. Separate debug key and install. Keep previous install for clips and use TRANSFER before racing.
+
+Orbit to the current field camera over 0.875 s while fading bars and title. Sweep crystal fans back into flight, return to spread before landing. No extra aura, race math, timing or save changes. Initial exit test found residual body movement on a close shot. Eased the last 0.22 s of pose weight and reran all checks. Across 12 fixed fields (six distances, both models), worst final camera position step went from 14.219 scene units with old camera code on current poses to 0.000090. Largest step during the new exit was 0.536 or less. Face framing and reverse seeks passed.
+
+126 clean headless passes (55 main, 51 touch, 20 recovery). Median cinematic sample with camera reset across 17 alternating 150-frame batches after export rose from 132.05 to 151.02 microseconds. Rendering excluded. Godot 4.8 matching templates, Java 21, Android SDK 36, build tools 36.1.0, v2/v3 signatures, ZIP integrity and 16 KB alignment, ARM64 landscape, launcher and compiled assets verified. ADB unavailable. Check phone camera comfort, fan clearance and Graphics Test first/repeat. Next address the transition into the cinematic, including rival occlusion in packed flights.
