@@ -732,3 +732,16 @@ Retrieved Library bytes and verified SHA-256 and byte equality. Deliver actual A
 Orbit to the current field camera over 0.875 s while fading bars and title. Sweep crystal fans back into flight, return to spread before landing. No extra aura, race math, timing or save changes. Initial exit test found residual body movement on a close shot. Eased the last 0.22 s of pose weight and reran all checks. Across 12 fixed fields (six distances, both models), worst final camera position step went from 14.219 scene units with old camera code on current poses to 0.000090. Largest step during the new exit was 0.536 or less. Face framing and reverse seeks passed.
 
 126 clean headless passes (55 main, 51 touch, 20 recovery). Median cinematic sample with camera reset across 17 alternating 150-frame batches after export rose from 132.05 to 151.02 microseconds. Rendering excluded. Godot 4.8 matching templates, Java 21, Android SDK 36, build tools 36.1.0, v2/v3 signatures, ZIP integrity and 16 KB alignment, ARM64 landscape, launcher and compiled assets verified. ADB unavailable. Check phone camera comfort, fan clearance and Graphics Test first/repeat. Next address the transition into the cinematic, including rival occlusion in packed flights.
+
+## Android 0.69 | 2027-01-01 | Limit Breaker entrance
+
+Fatebreakers-0.69-debug.apk (27862733 bytes), com.hubcitygames.fatebreakers.trial69 version 69. Source through 38be173dd44d470f895177c566ec807dcca7dfcf.
+SHA-256 bfda9c69d5dd6f56b8c5ae21735023d755dd74f7b19c1787275229a90319aec1
+Library libfile_fde3_f-a86bad4729188191b7f2becd6512603c_ff42dff4b4d081919d9fd54f2d291234, backing file_00000000a14091f5b3a7fabe1090a536, version 0.
+https://chatgpt.com/library?file_id=libfile_fde3_f-a86bad4729188191b7f2becd6512603c_ff42dff4b4d081919d9fd54f2d291234&account_id=personal
+
+Retrieved saved bytes and verified SHA-256 and byte equality. Separate debug install and key. Keep previous install for clips and use TRANSFER before racing.
+
+Start from the actual field camera, move inside the lane before orbiting, then complete the turn before widening again. Fade captions and bars during entry. No hidden racers or changes to gameplay, profile, clip format or cinematic duration. A first attempt passed too near a rival. Tightening the intermediate radius to 1.98 raised minimum rival chest clearance to 0.931 scene units across 5400 poses (two models, six distances, three adjacent offsets, 150 ticks). Face and chest reference points stayed in view. This geometric test does not rule out limb or scenery occlusion. Largest initial jump from the same frozen field dropped from 19.566 to 0.000016 scene units. Maximum single step 0.738.
+
+127 clean headless passes (56 main, 51 touch, 20 recovery). Median cinematic sample with camera reset across 17 alternating 150-frame batches under load was 56.62 to 58.59 microseconds, rendering excluded. Godot 4.8 matching templates, SDK 36, Java 21, build tools 36.1.0. Verified v2/v3, ZIP integrity and 16 KB alignment, launcher, ARM64, landscape and compiled assets. ADB unavailable. Physical camera comfort, contrast and first/repeat S21 FE Graphics Test pending. Next focus on character close-up expression and eye direction during the brace and release while preserving customization and model parity.
