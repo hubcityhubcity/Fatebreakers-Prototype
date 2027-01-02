@@ -1564,6 +1564,7 @@ func _ready():
 		check_pack_framing()
 		check_break_pose()
 		check_handoff()
+		check_entrance()
 		check_swim_cloth()
 		check_street_stride()
 		check_effort()
@@ -3893,3 +3894,33 @@ func check_handoff():
 	apply_look(0)
 	render_race()
 	print("PASS: 12 awakening exits, swept mantle, reverse seeks, maximum camera step ",largest," exit ",cut)
+
+func check_entrance():
+	var minimum := INF
+	var maximum := 0.
+	for look in [0,5832]:
+		apply_look(look)
+		for d in [300.,312.,340.,355.,382.,395.]:
+			for gap in [-1.,0.,1.]:
+				var field := [d,d-4.,d-1.,d+gap,d+3.,d+1.]
+				render_race(field,0.)
+				var previous: Vector3 = camera.position
+				var fov: float = camera.fov
+				for tick in 150:
+					render_race(field,(150-tick)/60.,3)
+					var eye: Vector3 = camera.position
+					var step_size := eye.distance_to(previous)
+					if tick==0: assert(step_size<.001 and absf(camera.fov-fov)<.001)
+					maximum = maxf(maximum,step_size)
+					previous = eye
+					for height in [.37,.83]:
+						var target: Vector3 = fighters[0].torso.to_global(Vector3.UP*height)
+						assert(camera.is_position_in_frustum(target))
+						for j in range(1,6):
+							var rival: Vector3 = fighters[j].torso.to_global(Vector3.UP*.37)
+							var ray := Geometry3D.get_closest_point_to_segment(rival,eye,target)
+							minimum = minf(minimum,ray.distance_to(rival))
+	apply_look(0)
+	render_race()
+	assert(minimum>.8 and maximum<.8)
+	print("PASS: 5400 packed awakening poses across both models, minimum chest clearance ",minimum," maximum camera step ",maximum)
