@@ -745,3 +745,18 @@ Retrieved saved bytes and verified SHA-256 and byte equality. Separate debug ins
 Start from the actual field camera, move inside the lane before orbiting, then complete the turn before widening again. Fade captions and bars during entry. No hidden racers or changes to gameplay, profile, clip format or cinematic duration. A first attempt passed too near a rival. Tightening the intermediate radius to 1.98 raised minimum rival chest clearance to 0.931 scene units across 5400 poses (two models, six distances, three adjacent offsets, 150 ticks). Face and chest reference points stayed in view. This geometric test does not rule out limb or scenery occlusion. Largest initial jump from the same frozen field dropped from 19.566 to 0.000016 scene units. Maximum single step 0.738.
 
 127 clean headless passes (56 main, 51 touch, 20 recovery). Median cinematic sample with camera reset across 17 alternating 150-frame batches under load was 56.62 to 58.59 microseconds, rendering excluded. Godot 4.8 matching templates, SDK 36, Java 21, build tools 36.1.0. Verified v2/v3, ZIP integrity and 16 KB alignment, launcher, ARM64, landscape and compiled assets. ADB unavailable. Physical camera comfort, contrast and first/repeat S21 FE Graphics Test pending. Next focus on character close-up expression and eye direction during the brace and release while preserving customization and model parity.
+
+## Android 0.70 | 2027-01-02 | Limit Breaker expression
+
+Fatebreakers-0.70-debug.apk (27866829 bytes), com.hubcitygames.fatebreakers.trial70 version 70. Source through 7b0857afb9fbe6524437e37add9cbe7d9d5aba29.
+SHA-256 8e09244dca7d6c23fe9d1b685d69354c6195674972bb092e87d7bc56cbb98e27
+Library libfile_fde3_f-7301d29497748191af7d0fef78d0f7c7_ff42dff4b4d081919d9fd54f2d291234, backing file_00000000ff609206885b781f989a1521, version 0.
+https://chatgpt.com/library?file_id=libfile_fde3_f-7301d29497748191af7d0fef78d0f7c7_ff42dff4b4d081919d9fd54f2d291234&account_id=personal
+
+Retrieved the saved copy and checked SHA-256 and byte equality. Separate debug install and key. Keep prior installation for clips and use TRANSFER before racing.
+
+Two player-only facial targets compress lids, knit brows and tighten lips into the brace, then lift the gaze with both catchlights and open the mouth on release. Uses the existing 2.5 second awakening clock. Rivals retain Resolve alone. Gameplay, timing, camera, profiles and clips unchanged. Prototype art.
+
+127 headless passes with no errors or warnings (56 main, 51 touch, 20 recovery). Tested 120 appearances, maximum 4184 triangles across 12 joint meshes, both models at 151 samples forward and backward with normalized weights and matching seeks. Median headless player pose cost rose from 72.53 to 76.64 microseconds across 17 alternating 150-sample batches under load. Excludes rendering and GPU memory cost.
+
+Godot 4.8 stable and matching templates, SDK 36, build tools 36.1.0 and Java 21. Installed missing command line tools and re-exported successfully. Verified v2/v3 signatures, ZIP integrity, 16 KB alignment, ARM64, landscape launcher and compiled assets. ADB unavailable. Pending S21 FE close-up readability, first and repeat Graphics Test process telemetry. Next check the camera and light on the eyes across hair silhouettes and skin tones, then improve directional face lighting for the awakening without losing identity or adding per-racer lights.
