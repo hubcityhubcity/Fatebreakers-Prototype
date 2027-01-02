@@ -105,25 +105,33 @@ func sample(t: float, center: Vector3, camera: Camera3D, preview: bool):
 	var charge = smoothstep(0.,.46,t)
 	var release = release_at(t)
 	var hit := smoothstep(.46,.54,t)*(1.-smoothstep(.54,.68,t))
-	var angle = lerpf(-.93,.08,charge) + smoothstep(.48,.92,t)*.82
-	var radius = 3.9 - 2.25*charge + release*3.55
+	var angle = lerpf(.72,.08,charge) + smoothstep(.48,.92,t)*.82
+	var radius = 3.9 - 2.25*charge + release*1.05
 	var focus = center + Vector3.UP*(.28+.28*charge-.43*release)
 	# The director has already sampled this exact field. Orbit about the
 	# fighter and ease toward the field aim without crossing the pack.
-	var handoff := smoothstep(.635,.985,t)
+	# Pull inside the lane before turning toward the face. On the way
+	# out, finish the turn before widening past the adjacent racer.
+	var entry := 1.-smoothstep(.008,.348,t)
+	var exit := smoothstep(.635,.985,t)
+	var handoff := maxf(entry,exit)
 	var offset := Vector3(sin(angle)*radius,.75-.82*charge+1.24*release,-cos(angle)*radius)
 	if handoff>0.:
 		var distance := maxf(.1,(camera.position-focus).dot(camera.basis.z))
 		var aim := camera.position-camera.basis.z*distance
-		focus = focus.lerp(aim,handoff)
-		offset = offset.slerp(camera.basis.z*distance,handoff)
+		focus = focus.lerp(aim,smoothstep(.3,1.,handoff))
+		var progress := clampf(maxf((.348-t)/.34,(t-.635)/.35),0.,1.)
+		var turn := smoothstep(.14,.46,progress)
+		var widen := smoothstep(.40,1.,progress)
+		var near := lerpf(offset.length(),1.98,smoothstep(0.,.22,progress))
+		offset = offset.normalized().slerp(camera.basis.z,turn)*lerpf(near,distance,widen)
 	camera.position = focus+offset
 	camera.look_at(focus)
 	camera.fov = lerpf(64.-19.*charge+29.*release+6.*hit,camera.fov,handoff)
 	for bar in bars: bar.modulate.a = 1.-handoff
 	caption.self_modulate.a = 1.-handoff
-	shade.visible = t<.71
-	sparks.visible = t<.97
+	shade.visible = t>.085 and t<.71
+	sparks.visible = t>.085 and t<.97
 	var depth: float = radius+.86
 	var extent: float = depth*tan(deg_to_rad(camera.fov*.5))*1.52
 	shade.transform = Transform3D(camera.basis.scaled(Vector3.ONE*extent),focus-center-camera.basis.z*.86)
