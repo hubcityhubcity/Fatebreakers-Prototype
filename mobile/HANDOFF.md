@@ -704,3 +704,18 @@ Retrieved the saved file, checked SHA-256 and byte equality. Separate debug inst
 William noticed the background difference in 0.63, questioned why awakening appeared only in Graphics Test and described 0.64 as more dramatic but a little dull. Graphics Test always previews it. The unchanged live rule triggers once per profile when behind a rival at or after 300 m. The dashboard shows first awakening eligibility, active +45% surge or previous awakening, rank, terrain, distance and hazards. Overdrive distinguishes ready, hazard opportunity, active countdown and spent. Original clip text and race math retained.
 
 124 clean headless passes (53 main, 51 touch, 20 recovery) including 1280/1560/1600 widths. Additional synthetic race checked trailing before 300 m, leading at 300, falling behind afterward, cinematic, surge, spent boost and retry without another awakening. Status text 432 of 484 logical pixels. Median new status update 4.044 microseconds across 31 batches of 1000 calls under load, excluding rendering. Godot 4.8 stable and matching templates, SDK 36, build tools 36.1.0, Java 21. Verified v2/v3, 16 KB ZIP alignment, archive, launcher, landscape, ARM64 and new dashboard strings in compiled race.gdc. No ADB device. S21 FE layout, saturation and repeat Graphics Test still pending. Next address feedback on dramatic impact through transformation pose, contrast and release timing while preserving identity, visibility and replay.
+
+## Android 0.67 | 2027-01-01 | Limit Breaker impact
+
+Fatebreakers-0.67-debug.apk (27858637 bytes), com.hubcitygames.fatebreakers.trial67 version 67. Source through 30ada292ac20197bf5f27592c90e007277854034.
+SHA-256 2d1b8a168159387ac29bf5317f2ca9fd74e34e941f4b34a4d3535f157522140f
+Library libfile_fde3_f-2fdccab7a3b08191b599a7e1792a66bf_ff42dff4b4d081919d9fd54f2d291234, backing file_00000000a3a0922f97d03d7779ec0c30, version 0.
+https://chatgpt.com/library?file_id=libfile_fde3_f-2fdccab7a3b08191b599a7e1792a66bf_ff42dff4b4d081919d9fd54f2d291234&account_id=personal
+
+Retrieved the saved Library bytes and confirmed byte equality and SHA-256. Deliver the APK directly. Keep prior install for clips and use TRANSFER into empty profile before racing. Separate debug key and install.
+
+A tucked brace, twisting chest release and staggered arm extension replace the static spread at peak. Mantle opens over 0.40 s instead of 0.85 s. Camera pulls back in two stages and the violet background shade fades behind the player as energy turns amber. Same 2.5 s timeline, conditions, boost and replay data.
+
+125 clean headless passes (54 main, 51 touch, 20 recovery). Compared 150 forward and reverse poses per model including torso, elbow, knee, camera and shade. External projection of the face reference at five flight distances stayed between y 224 and 487 in a 1560 by 720 viewport. Two runs of 17 alternating 150-frame batches measured median pose, mantle and cinematic sampling at 95.98 to 110.13 and 155.60 to 163.77 microseconds per sample respectively. Rendering excluded. New translucent shade is a 32-triangle fan, phone fill cost unknown.
+
+Godot 4.8 stable with matching templates, SDK 36, build tools 36.1.0 and Java 21. Verified signatures v2/v3, archive, 16 KB ZIP alignment, ARM64, launcher, landscape and compiled assets. ADB unavailable. Check contrast, release impact and first/repeat Graphics Test on S21 FE. Next examine how the transformation carries into flight and return to normal gameplay while preserving player readability and one fixed aura.
