@@ -2295,7 +2295,9 @@ func display_clip(index):
 	var look = frame[4] if frame.size()>=5 else int(awakened and (moment<0 or index>=moment))
 	render_race(frame[0],frame[1],look,frame[5] if frame.size()>=6 else Vector2.ZERO,
 		frame[6] if frame.size()==7 else Vector2i(-1,0),index)
-	if landing_mode: frame_landing(index)
+	if landing_mode:
+		frame_landing(index)
+		course_map.strength = 0.
 	cursor = index+1
 	playhead.value = cursor
 	hold_tick = slow
@@ -3350,6 +3352,8 @@ func render_race(positions = dist, remaining = reveal, look = -1, recorded = Vec
 		frame_start()
 	elif launch.x>=0: frame_start(launch)
 	show_drive(positions[0],clock,remaining)
+	if course_map.visible:
+		course_map.locate(camera,fighters[0].torso,positions[0],get_viewport().get_visible_rect().size)
 	cinematic.set_active(remaining > 0)
 	title.visible = remaining <= 0 and not clean_view.visible
 	action.visible = remaining <= 0 and cursor < 0 and start_ticks==0
@@ -3709,12 +3713,17 @@ func check_pack_framing():
 		apply_look(slot*1944)
 		var previous
 		var views := []
+		var pointers := []
 		for tick in 801:
 			var d := tick*.5
 			render_race([d,d,d,d,d,d],0.)
 			var chest: Vector3 = fighters[0].torso.to_global(Vector3.UP*.37)
 			var p := camera.unproject_position(chest)
 			var span := p.distance_to(camera.unproject_position(chest+camera.global_basis.y))/view.y
+			course_map.locate(camera,fighters[0].torso,d,view)
+			if d>=27. and d<=386.:
+				assert(course_map.strength>.99 and course_map.tip.y<p.y and absf(course_map.tip.x-p.x)<.01)
+			pointers.append(Vector3(course_map.tip.x,course_map.tip.y,course_map.strength))
 			if (d>=23. and d<=78.) or (d>=220. and d<=281.) or (d>=322. and d<=369.):
 				assert(span>.049)
 			assert((p/view).distance_to(Vector2(.5,.5))<.18)
@@ -3727,6 +3736,8 @@ func check_pack_framing():
 			var d := tick*.5
 			render_race([d,d,d,d,d,d],0.)
 			assert(camera.transform.is_equal_approx(views[tick]))
+			course_map.locate(camera,fighters[0].torso,d,view)
+			if course_map.strength>0.: assert(pointers[tick].is_equal_approx(Vector3(course_map.tip.x,course_map.tip.y,course_map.strength)))
 	apply_look(0)
 	render_race()
 	print("PASS: six-lane framing, player projection, camera travel and reverse seek ",checked)
