@@ -55,9 +55,26 @@ var expression_mesh: MeshInstance3D
 var expression_offsets := {}
 var focus := 0.
 
-# Bake a single target on the torso. Only the lips, eyes and brows move.
-func set_focus(value: float):
+var cinematic_face := false
+var brace_offsets := {}
+var release_offsets := {}
+var brace_weight := 0.
+var release_weight := 0.
+
+# Sample the same clock as break_pose, including backwards replay seeks.
+func set_focus(value: float, reveal := 0.):
 	var next := clampf(value,0.,1.)
+	if cinematic_face and (reveal>0. or brace_weight+release_weight>0.):
+		var t := 1.-reveal/2.5
+		var brace := smoothstep(.20,.38,t)*(1.-smoothstep(.405,.49,t))
+		var opening := smoothstep(.50,.55,t)*(1.-smoothstep(.63,.84,t))
+		if brace!=brace_weight:
+			brace_weight = brace
+			expression_mesh.set_blend_shape_value(1,brace)
+		if opening!=release_weight:
+			release_weight = opening
+			expression_mesh.set_blend_shape_value(2,opening)
+		next *= 1.-brace-opening
 	if next!=focus:
 		focus = next
 		expression_mesh.set_blend_shape_value(0,focus)
@@ -74,14 +91,22 @@ func finish_joint(parent):
 		expression_mesh = instance
 		surface.add_blend_shape("Resolve")
 		surface.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
-		var resolved := points.duplicate()
-		for i in expression_offsets:
-			resolved[i] += expression_offsets[i]
-		expression_offsets.clear()
-		var target := []
-		target.resize(Mesh.ARRAY_MAX)
-		target[Mesh.ARRAY_VERTEX] = resolved
-		surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[target])
+		var poses := [expression_offsets]
+		if cinematic_face:
+			surface.add_blend_shape("Brace")
+			surface.add_blend_shape("Release")
+			poses.append_array([brace_offsets,release_offsets])
+		var targets := []
+		for offsets in poses:
+			var resolved := points.duplicate()
+			for i in offsets:
+				resolved[i] += offsets[i]
+			offsets.clear()
+			var target := []
+			target.resize(Mesh.ARRAY_MAX)
+			target[Mesh.ARRAY_VERTEX] = resolved
+			targets.append(target)
+		surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,targets)
 	else:
 		surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	instance.mesh = surface
@@ -314,6 +339,9 @@ func portrait(style: int, skin: Color, haircut: int, details: int):
 		var edge := pow(absf(points[i].x)*2./lips,2.)
 		points[i].y += .004*edge
 		expression_offsets[i] = Vector3(0,(-.008 if i>=lower else .002)-.009*edge,-.002)
+		if cinematic_face:
+			brace_offsets[i] = Vector3(0,(.002 if i>=lower else -.002)-.006*edge,0)
+			release_offsets[i] = Vector3(-.12*points[i].x,(-.015 if i>=lower else .005)-.006*edge,-.004)
 	for side in [-1,1]:
 		# Rounded ear and contrasting inner fold.
 		contour([[Vector3(side*cheek*.966,.765,.003),.017,.024,.18],
@@ -325,15 +353,23 @@ func portrait(style: int, skin: Color, haircut: int, details: int):
 		var eye_center := Vector3(side*gap,.838,-.174)
 		shape(eye_center,Vector3(.102,.040,.043),hair.lerp(skin,.19),.77,side*.09,6)
 		shape(eye_center+Vector3(0,0,-.017),Vector3(.084,.028,.021),Color("fff0da"),.72,side*.09,8)
+		var iris := points.size()
 		shape(Vector3(side*gap,.84,-.202),Vector3(.033,.032,.014),hair,1.,0.,6)
 		shape(Vector3(side*gap-.006,.846,-.211),Vector3(.009,.008,.003),Color.WHITE,1.,0.,4)
 		for i in range(eye,points.size()):
 			var delta := points[i]-eye_center
 			expression_offsets[i] = Vector3(0,-.24*delta.y+.105*side*delta.x,0)
+			if cinematic_face:
+				# Keep each catchlight attached to its iris through the squint.
+				brace_offsets[i] = Vector3(0,-.76*delta.y+.08*side*delta.x-.003,0)
+				release_offsets[i] = Vector3(.006 if i>=iris else 0.,.12*delta.y+(.004 if i>=iris else 0.),0)
 		var brow := points.size()
 		shape(Vector3(side*gap,.883,-.176),Vector3(.109,.016 if female else .020,.034),hair,.72,side*(.035+.036*(style%3)),6)
 		for i in range(brow,points.size()):
 			expression_offsets[i] = Vector3(0,-.013+.20*(points[i].x*side-gap),-.003)
+			if cinematic_face:
+				brace_offsets[i] = Vector3(0,-.016+.19*(points[i].x*side-gap),-.003)
+				release_offsets[i] = Vector3(0,.006+.12*(points[i].x*side-gap),-.002)
 	var first := points.size()
 	crown(haircut,w,hair)
 	texture_hair(first,details/243,haircut,w,hair)
@@ -361,6 +397,7 @@ func harness(side: int):
 				indices.append_array([j-3,j-2,j,j,j-2,j+1])
 
 func build(color, style := 0, appearance := -1):
+	cinematic_face = style==0
 	tint = Color(color)
 	build_water(style)
 	var face := style if appearance<0 else appearance%6
@@ -815,7 +852,7 @@ func pose(d: float, reveal: float, recovery_weight := 0., mastery := 0.):
 		kick_power -= .42*smoothstep(220.,276.,d)*(1.-smoothstep(285.,298.,d))*effort
 	elif d>313.:
 		drag = smoothstep(313.,365.,d)*(1.-smoothstep(379.,395.,d))*effort
-	set_focus(.35*moving+.44*winded+.32*support+.28*wet+.39*drag+.65*burst)
+	set_focus(.35*moving+.44*winded+.32*support+.28*wet+.39*drag+.65*burst,reveal)
 	position.x += .34*sin(arc)*cruise
 	rotation.y = -atan2(path.x+.097*cos(arc),-path.z)*cruise
 	rotation.x = tilt
